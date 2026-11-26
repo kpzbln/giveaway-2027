@@ -41,6 +41,7 @@ async function loadState() {
   const response = await request("/api/state");
   if (!response.ok) { loginView.hidden = false; appView.hidden = true; return; }
   state = response.data;
+  state.clientReceivedAt = Date.now();
   loginView.hidden = true;
   appView.hidden = false;
   render();
@@ -55,11 +56,28 @@ function render() {
   document.querySelector("#available-count").textContent = available;
   document.querySelector("#server-time").textContent = `Серверное время: ${formatDate(state.serverNow)} · ${state.season.timezone}`;
   document.querySelector("#season-label").textContent = `${state.season.year} год`;
+  renderCountdown();
   document.querySelector("#slots").innerHTML = state.slots.map(slotMarkup).join("");
   document.querySelectorAll("[data-select-slot]").forEach((button) => button.addEventListener("click", () => openChoice(button.dataset.selectSlot)));
   const main = state.mainGift;
   document.querySelector("#main-state").textContent = main.state === "redeemed" ? "Открыт" : main.state === "available" ? "Код можно ввести" : "Закрыт до 1 января";
   document.querySelector("#main-text").textContent = main.state === "locked" ? "Главный сюрприз ждёт отдельного кода после полуночи." : main.state === "available" ? "Введи код из главного подарка выше." : "Главный подарок уже открыт.";
+  const opened = state.gifts.filter((gift) => gift.redeemed);
+  document.querySelector("#history-section").hidden = !opened.length;
+  document.querySelector("#history-count").textContent = `${opened.length} из 31`;
+  document.querySelector("#opened-history").innerHTML = opened.map((gift) => `<article class="history-item"><span class="history-number">${String(gift.number).padStart(2, "0")}</span><div><strong>${escapeHtml(gift.title || `Подарок №${gift.number}`)}</strong><span>${escapeHtml(gift.details || gift.clueTitle)}</span></div></article>`).join("");
+}
+
+function renderCountdown() {
+  const target = state.slots.find((slot) => slot.state === "locked");
+  const element = document.querySelector("#next-countdown");
+  if (!target) { element.textContent = "Все декабрьские выборы уже доступны или завершены"; return; }
+  const currentServerMs = Date.parse(state.serverNow) + (Date.now() - state.clientReceivedAt);
+  const remaining = Math.max(0, new Date(target.opens_at).getTime() - currentServerMs);
+  const hours = Math.floor(remaining / 3_600_000);
+  const minutes = Math.floor((remaining % 3_600_000) / 60_000);
+  const seconds = Math.floor((remaining % 60_000) / 1_000);
+  element.textContent = `Следующий выбор через ${String(hours).padStart(2, "0")} ч ${String(minutes).padStart(2, "0")} мин ${String(seconds).padStart(2, "0")} сек`;
 }
 
 function slotMarkup(slot) {
@@ -116,3 +134,4 @@ function formatDate(value) {
 function escapeHtml(value) { return String(value ?? "").replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#039;" }[char])); }
 
 loadState();
+window.setInterval(() => { if (state) renderCountdown(); }, 1000);

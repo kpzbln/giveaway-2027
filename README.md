@@ -29,12 +29,17 @@ before using the service outside local development. `npm run check` validates th
 catalog and JavaScript, while `npm test` exercises selection, duplicate prevention
 and code redemption.
 
-`npm run generate:codes` creates missing gift and main-gift codes in the ignored
-`data/generated-codes.txt` file. Keep that file private and never commit it.
+`npm run generate:codes` creates missing six-digit gift and main-gift codes in the
+ignored `data/generated-codes.txt` file. They are entered as `123 456` or
+`123456`; keep the generated file private and never commit it. The admin screen
+can rotate all unused codes before the first physical delivery.
 
 The admin screen can also generate a one-time code sheet, print it, select
 unredeemed gifts into a delivery batch and track `selected`, `packed` and
 `delivered` states. These actions are recorded in the SQLite audit log.
+
+Run `npm run backup:db` from a scheduled server task. It creates a consistent
+SQLite backup next to the configured database or in `GIVEAWAY_BACKUP_DIR`.
 
 Fill the catalog in `content/gifts.json`. Each item needs a unique `number` from
 1 to 31, an admin-facing `title`, a short `clueTitle`, a non-revealing `clueText`

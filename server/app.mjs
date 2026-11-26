@@ -42,6 +42,7 @@ async function handleApi(request, response, url, db, config) {
     const password = role === "admin" ? config.adminPassword : config.recipientPassword;
     if (body.password !== password) return sendJson(response, 401, { error: "Неверный пароль" });
     loginAttempts.delete(request.socket.remoteAddress || "unknown");
+    writeAuditSafe(db, "login", "user", role, { ip: request.socket.remoteAddress || null });
     response.setHeader("Set-Cookie", sessionCookie(role, config));
     return sendJson(response, 200, { role });
   }
@@ -50,6 +51,7 @@ async function handleApi(request, response, url, db, config) {
     return sendJson(response, 200, { ok: true });
   }
   const role = roleFromRequest(request, config);
+  enforceSameOrigin(request);
   if (url.pathname === "/api/state" && request.method === "GET") {
     if (role !== "recipient" && role !== "admin") return sendJson(response, 401, { error: "Требуется вход" });
     return sendJson(response, 200, buildState(db, config, new Date(), role));
@@ -74,7 +76,8 @@ async function handleApi(request, response, url, db, config) {
   }
   if (url.pathname === "/api/admin/generate-codes" && request.method === "POST") {
     if (role !== "admin") return sendJson(response, 403, { error: "Недостаточно прав" });
-    const generated = generateCodes(db, config);
+    const body = await readJson(request);
+    const generated = generateCodes(db, config, Boolean(body.rotateUnused));
     writeAudit(db, "generate_codes", "codes", null, { count: generated.length });
     return sendJson(response, 200, { ok: true, codes: generated });
   }
@@ -83,6 +86,17 @@ async function handleApi(request, response, url, db, config) {
     const batch = createBatch(db, await readJson(request));
     writeAudit(db, "create_batch", "delivery_batch", batch.id, batch);
     return sendJson(response, 200, { ok: true, batch });
+  }
+  if (url.pathname === "/api/admin/batches/deliver" && request.method === "POST") {
+    if (role !== "admin") return sendJson(response, 403, { error: "Недостаточно прав" });
+    const batch = deliverBatch(db, (await readJson(request)).batchId);
+    writeAudit(db, "deliver_batch", "delivery_batch", batch.id, batch);
+    return sendJson(response, 200, { ok: true, batch });
+  }
+  if (url.pathname === "/api/admin/export.csv" && request.method === "GET") {
+    if (role !== "admin") return sendJson(response, 403, { error: "Недостаточно прав" });
+    response.writeHead(200, { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": "attachment; filename=giveaway-gifts.csv", "Cache-Control": "no-store" });
+    return response.end(exportCsv(db));
   }
   const statusMatch = url.pathname.match(/^\/api\/admin\/selections\/(\d+)\/status$/);
   if (statusMatch && request.method === "POST") {
@@ -110,7 +124,7 @@ function buildState(db, config, now, role) {
   return {
     serverNow: now.toISOString(),
     season: { year: config.seasonYear, timezone: config.timezone },
-    gifts: gifts.map((gift) => ({ number: gift.number, clueTitle: gift.clue_title, clueText: gift.clue_text, selected: Boolean(db.prepare("SELECT 1 FROM selections WHERE gift_id = ?").get(gift.id)), redeemed: Boolean(db.prepare("SELECT 1 FROM selections WHERE gift_id = ? AND status = 'redeemed'").get(gift.id)), title: role === "admin" ? gift.title : undefined, details: role === "admin" ? gift.details : undefined })),
+    gifts: gifts.map((gift) => { const redeemed = Boolean(db.prepare("SELECT 1 FROM selections WHERE gift_id = ? AND status = 'redeemed'").get(gift.id)); return { number: gift.number, clueTitle: gift.clue_title, clueText: gift.clue_text, selected: Boolean(db.prepare("SELECT 1 FROM selections WHERE gift_id = ?").get(gift.id)), redeemed, title: role === "admin" || redeemed ? gift.title : undefined, details: role === "admin" || redeemed ? gift.details : undefined, image: redeemed ? `/api/gifts/${gift.number}` : undefined }; }),
     slots: selections.map((slot) => ({ ...slot, state: slot.status || (new Date(slot.opens_at) <= now ? "available" : "locked") })),
     mainGift: { ...mainGift, state: mainCode?.redeemed_at ? "redeemed" : now >= seasonDates(config).mainOpenAt ? "available" : "locked", redeemedAt: mainCode?.redeemed_at || null },
   };
@@ -178,28 +192,27 @@ function redeemCode(db, config, body) {
   return { ok: true, gift: { number: selection.number, title: selection.title, details: selection.details, image: `/api/gifts/${selection.number}` } };
 }
 
-function generateCodes(db, config) {
+function generateCodes(db, config, rotateUnused = false) {
   const generated = [];
+  if (rotateUnused) db.exec("DELETE FROM codes WHERE redeemed_at IS NULL");
   const insert = db.prepare("INSERT INTO codes (code_hash, code_hint, gift_id, is_main) VALUES (?, ?, ?, ?)");
   for (const gift of db.prepare("SELECT id, number FROM gifts ORDER BY number").all()) {
     if (db.prepare("SELECT 1 FROM codes WHERE gift_id = ?").get(gift.id)) continue;
-    const code = makeCode("GFT", db, config);
+    const code = makeCode(db, config);
     insert.run(hashCode(code, config), codeHint(code), gift.id, 0);
     generated.push({ type: "gift", number: gift.number, code });
   }
   if (!db.prepare("SELECT 1 FROM codes WHERE is_main = 1").get()) {
-    const code = makeCode("MAIN", db, config);
+    const code = makeCode(db, config);
     insert.run(hashCode(code, config), codeHint(code), null, 1);
     generated.push({ type: "main", code });
   }
   return generated;
 }
 
-function makeCode(prefix, db, config) {
-  const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+function makeCode(db, config) {
   for (;;) {
-    const part = () => Array.from({ length: 4 }, () => alphabet[randomInt(alphabet.length)]).join("");
-    const code = `${prefix}-${part()}-${part()}`;
+    const code = String(randomInt(1_000_000)).padStart(6, "0");
     if (!db.prepare("SELECT 1 FROM codes WHERE code_hash = ?").get(hashCode(code, config))) return code;
   }
 }
@@ -236,8 +249,38 @@ function updateDeliveryStatus(db, selectionId, status) {
   return { selectionId, status };
 }
 
+function deliverBatch(db, batchId) {
+  const id = Number(batchId);
+  if (!Number.isInteger(id)) throw new ClientError("Некорректная партия");
+  const batch = db.prepare("SELECT id, label FROM delivery_batches WHERE id = ?").get(id);
+  if (!batch) throw new ClientError("Партия не найдена");
+  db.exec("BEGIN IMMEDIATE");
+  try {
+    db.prepare("UPDATE delivery_batches SET status = 'delivered' WHERE id = ?").run(id);
+    db.prepare("UPDATE selections SET delivery_status = 'delivered' WHERE id IN (SELECT selection_id FROM delivery_batch_items WHERE batch_id = ?) AND status != 'redeemed'").run(id);
+    db.exec("COMMIT");
+    return { id, label: batch.label, status: "delivered" };
+  } catch (error) {
+    db.exec("ROLLBACK");
+    throw error;
+  }
+}
+
+function exportCsv(db) {
+  const rows = db.prepare(`SELECT g.number, g.title, g.details, s.slot_date, x.delivery_status, x.status, c.code_hint FROM gifts g LEFT JOIN selections x ON x.gift_id = g.id LEFT JOIN slots s ON s.id = x.slot_id LEFT JOIN codes c ON c.gift_id = g.id ORDER BY g.number`).all();
+  const header = ["Номер", "Подарок", "Детали", "Дата выбора", "Передача", "Открыт", "Последние цифры кода"];
+  const lines = [header, ...rows.map((row) => [row.number, row.title, row.details || "", row.slot_date || "", row.delivery_status || "", row.status === "redeemed" ? "да" : "нет", row.code_hint || ""])];
+  return `\uFEFF${lines.map((line) => line.map(csvCell).join(",")).join("\r\n")}\r\n`;
+}
+
+function csvCell(value) { return `"${String(value ?? "").replaceAll('"', '""')}"`; }
+
 function writeAudit(db, action, entityType, entityId, details) {
   db.prepare("INSERT INTO audit_log (action, entity_type, entity_id, details, created_at) VALUES (?, ?, ?, ?, ?)").run(action, entityType, entityId == null ? null : String(entityId), JSON.stringify(details || {}), new Date().toISOString());
+}
+
+function writeAuditSafe(db, action, entityType, entityId, details) {
+  try { writeAudit(db, action, entityType, entityId, details); } catch { /* audit failure must not block login */ }
 }
 
 function enforceRateLimit(store, key, max, windowMs, message) {
@@ -246,6 +289,12 @@ function enforceRateLimit(store, key, max, windowMs, message) {
   if (attempts.length >= max) throw new ClientError(message, 429);
   attempts.push(now);
   store.set(key, attempts);
+}
+
+function enforceSameOrigin(request) {
+  if (!request.headers.origin) return;
+  const origin = new URL(request.headers.origin);
+  if (origin.host !== request.headers.host) throw new ClientError("Запрос отклонён", 403);
 }
 
 async function readJson(request) {

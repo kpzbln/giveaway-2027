@@ -56,6 +56,7 @@ test("recipient can select a unique gift and redeem its code", async () => {
     const generated = await request(`${base}/api/admin/generate-codes`, { method: "POST", headers: { Cookie: adminCookie }, body: {} });
     assert.equal(generated.response.status, 200);
     assert.equal(generated.data.codes.length, 31);
+    assert.ok(generated.data.codes.every((item) => /^\d{6}$/.test(item.code)));
     const selectionId = Number(db.prepare("SELECT id FROM selections WHERE gift_id = (SELECT id FROM gifts WHERE number = 2)").get().id);
     const batch = await request(`${base}/api/admin/batches`, { method: "POST", headers: { Cookie: adminCookie }, body: { label: "Первая партия", selectionIds: [selectionId] } });
     assert.equal(batch.response.status, 200);

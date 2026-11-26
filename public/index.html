@@ -26,6 +26,7 @@
             <p class="eyebrow">Декабрьский подарок</p>
             <h1>Выбирай свой сюрприз</h1>
             <p id="server-time" class="muted"></p>
+            <p id="next-countdown" class="hero-countdown"></p>
           </div>
           <button id="logout-button" class="button button-ghost" type="button">Выйти</button>
         </header>
@@ -54,6 +55,11 @@
         <section class="panel section-card main-gift-card">
           <div class="section-heading"><div><p class="eyebrow">1 января</p><h2>Главный подарок</h2></div><span id="main-state" class="pill"></span></div>
           <p id="main-text" class="muted"></p>
+        </section>
+
+        <section class="panel section-card" id="history-section" hidden>
+          <div class="section-heading"><div><p class="eyebrow">Твоя коллекция</p><h2>Открытые подарки</h2></div><span id="history-count" class="pill"></span></div>
+          <div id="opened-history" class="opened-history"></div>
         </section>
       </section>
     </main>
