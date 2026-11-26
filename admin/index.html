@@ -14,7 +14,7 @@
       </section>
       <section id="admin-app" hidden>
         <header class="hero panel"><div><p class="eyebrow">Панель управления</p><h1>Подарки</h1><p id="admin-server-time" class="muted"></p></div><button id="admin-logout" class="button button-ghost">Выйти</button></header>
-        <section class="panel section-card"><div class="section-heading"><div><p class="eyebrow">Состояние</p><h2>Выборы и коды</h2></div><span id="admin-summary" class="pill"></span></div><div class="admin-table-wrap"><table><thead><tr><th>№</th><th>Подарок</th><th>Выбран</th><th>Статус</th><th>Код</th></tr></thead><tbody id="admin-gifts"></tbody></table></div></section>
+        <section class="panel section-card"><div class="section-heading"><div><p class="eyebrow">Состояние</p><h2>Выборы и коды</h2></div><span id="admin-summary" class="pill"></span></div><div class="admin-toolbar"><button id="generate-codes" class="button button-primary" type="button">Создать коды</button><button id="print-codes" class="button button-ghost" type="button" hidden>Печать кодов</button><input id="batch-label" placeholder="Название партии" /><button id="create-batch" class="button button-ghost" type="button">Собрать партию</button></div><p id="admin-message" class="message" hidden></p><pre id="code-sheet" class="code-sheet" hidden></pre><div class="admin-table-wrap"><table><thead><tr><th></th><th>№</th><th>Подарок</th><th>Выбран</th><th>Передача</th><th>Код</th></tr></thead><tbody id="admin-gifts"></tbody></table></div><div id="admin-batches" class="batch-list"></div></section>
       </section>
     </main>
     <script type="module" src="/admin/admin.js"></script>

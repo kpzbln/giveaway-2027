@@ -46,6 +46,21 @@ test("recipient can select a unique gift and redeem its code", async () => {
     const after = await request(`${base}/api/state`, { headers: { Cookie: cookie } });
     assert.equal(after.data.gifts[0].redeemed, true);
     assert.equal(after.data.slots[0].state, "redeemed");
+
+    const secondSelection = await request(`${base}/api/select`, { method: "POST", headers: { Cookie: cookie }, body: { slotDate: "2025-12-02", giftNumber: 2 } });
+    assert.equal(secondSelection.response.status, 200);
+
+    const adminLogin = await request(`${base}/api/login`, { method: "POST", body: { role: "admin", password: "admin-test" } });
+    assert.equal(adminLogin.response.status, 200);
+    const adminCookie = adminLogin.response.headers.get("set-cookie").split(";", 1)[0];
+    const generated = await request(`${base}/api/admin/generate-codes`, { method: "POST", headers: { Cookie: adminCookie }, body: {} });
+    assert.equal(generated.response.status, 200);
+    assert.equal(generated.data.codes.length, 31);
+    const selectionId = Number(db.prepare("SELECT id FROM selections WHERE gift_id = (SELECT id FROM gifts WHERE number = 2)").get().id);
+    const batch = await request(`${base}/api/admin/batches`, { method: "POST", headers: { Cookie: adminCookie }, body: { label: "Первая партия", selectionIds: [selectionId] } });
+    assert.equal(batch.response.status, 200);
+    const overview = await request(`${base}/api/admin/overview`, { headers: { Cookie: adminCookie } });
+    assert.equal(overview.data.gifts[1].delivery_status, "packed");
   } finally {
     db.close();
     server.close();

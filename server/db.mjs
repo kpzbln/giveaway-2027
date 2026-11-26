@@ -30,6 +30,7 @@ const schema = `
     selected_at TEXT NOT NULL,
     mode TEXT NOT NULL CHECK (mode IN ('manual', 'random')),
     status TEXT NOT NULL DEFAULT 'selected' CHECK (status IN ('selected', 'delivered', 'redeemed')),
+    delivery_status TEXT NOT NULL DEFAULT 'pending' CHECK (delivery_status IN ('pending', 'packed', 'delivered')),
     redeemed_at TEXT
   );
   CREATE TABLE IF NOT EXISTS codes (
@@ -42,14 +43,42 @@ const schema = `
   );
   CREATE INDEX IF NOT EXISTS selections_status_idx ON selections(status);
   CREATE INDEX IF NOT EXISTS codes_main_idx ON codes(is_main);
+  CREATE TABLE IF NOT EXISTS delivery_batches (
+    id INTEGER PRIMARY KEY,
+    label TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'delivered'))
+  );
+  CREATE TABLE IF NOT EXISTS delivery_batch_items (
+    batch_id INTEGER NOT NULL REFERENCES delivery_batches(id) ON DELETE CASCADE,
+    selection_id INTEGER UNIQUE NOT NULL REFERENCES selections(id) ON DELETE CASCADE,
+    PRIMARY KEY (batch_id, selection_id)
+  );
+  CREATE TABLE IF NOT EXISTS audit_log (
+    id INTEGER PRIMARY KEY,
+    action TEXT NOT NULL,
+    entity_type TEXT NOT NULL,
+    entity_id TEXT,
+    details TEXT,
+    created_at TEXT NOT NULL
+  );
 `;
 
 export async function createDatabase(config) {
   await fs.mkdir(path.dirname(config.dbPath), { recursive: true });
   const db = new DatabaseSync(config.dbPath);
   db.exec(schema);
+  migrateDatabase(db);
   await seedCatalog(db, config);
   return db;
+}
+
+function migrateDatabase(db) {
+  try {
+    db.exec("ALTER TABLE selections ADD COLUMN delivery_status TEXT NOT NULL DEFAULT 'pending'");
+  } catch (error) {
+    if (!String(error.message).includes("duplicate column name")) throw error;
+  }
 }
 
 async function readCatalog() {

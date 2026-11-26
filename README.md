@@ -32,6 +32,10 @@ and code redemption.
 `npm run generate:codes` creates missing gift and main-gift codes in the ignored
 `data/generated-codes.txt` file. Keep that file private and never commit it.
 
+The admin screen can also generate a one-time code sheet, print it, select
+unredeemed gifts into a delivery batch and track `selected`, `packed` and
+`delivered` states. These actions are recorded in the SQLite audit log.
+
 Fill the catalog in `content/gifts.json`. Each item needs a unique `number` from
 1 to 31, an admin-facing `title`, a short `clueTitle`, a non-revealing `clueText`
 and an image path relative to the project root. The current source images can

@@ -64,7 +64,7 @@
         <p class="eyebrow">Выбор подарка</p>
         <h2 id="choice-title">Выбери один номер</h2>
         <p class="muted">Подсказка появится после выбора номера. Сам подарок останется тайной до кода.</p>
-        <label>Номер подарка <select id="gift-number" required></select></label>
+        <div><span class="field-label">Номер подарка</span><div id="gift-grid" class="choice-grid" aria-label="Свободные номера подарков"></div></div>
         <p id="choice-clue" class="clue"></p>
         <div class="dialog-actions"><button id="random-choice" class="button button-ghost" type="button">Случайный</button><button id="confirm-choice" class="button button-primary" value="default">Забронировать</button></div>
         <p id="choice-error" class="error" role="alert" hidden></p>

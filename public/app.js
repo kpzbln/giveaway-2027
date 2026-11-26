@@ -3,11 +3,12 @@ const appView = document.querySelector("#app-view");
 const loginForm = document.querySelector("#login-form");
 const loginError = document.querySelector("#login-error");
 const choiceDialog = document.querySelector("#choice-dialog");
-const giftNumber = document.querySelector("#gift-number");
+const giftGrid = document.querySelector("#gift-grid");
 const choiceClue = document.querySelector("#choice-clue");
 const choiceError = document.querySelector("#choice-error");
 let state;
 let activeSlot;
+let selectedGiftNumber = null;
 
 loginForm.addEventListener("submit", async (event) => {
   event.preventDefault();
@@ -33,9 +34,8 @@ document.querySelector("#random-choice").addEventListener("click", async () => {
 document.querySelector("#confirm-choice").addEventListener("click", async (event) => {
   event.preventDefault();
   if (!activeSlot) return;
-  await choose("/api/select", { slotDate: activeSlot, giftNumber: Number(giftNumber.value) });
+  await choose("/api/select", { slotDate: activeSlot, giftNumber: selectedGiftNumber });
 });
-giftNumber.addEventListener("change", updateClue);
 
 async function loadState() {
   const response = await request("/api/state");
@@ -74,13 +74,16 @@ function slotMarkup(slot) {
 function openChoice(slotDate) {
   activeSlot = slotDate;
   choiceError.hidden = true;
-  giftNumber.innerHTML = state.gifts.filter((gift) => !gift.selected).map((gift) => `<option value="${gift.number}">${gift.number} · ${escapeHtml(gift.clueTitle)}</option>`).join("");
+  const availableGifts = state.gifts.filter((gift) => !gift.selected);
+  selectedGiftNumber = availableGifts[0]?.number ?? null;
+  giftGrid.innerHTML = availableGifts.map((gift) => `<button type="button" class="choice-gift ${gift.number === selectedGiftNumber ? "is-selected" : ""}" data-gift-number="${gift.number}"><strong>${String(gift.number).padStart(2, "0")}</strong><span>${escapeHtml(gift.clueTitle)}</span></button>`).join("");
+  giftGrid.querySelectorAll("[data-gift-number]").forEach((button) => button.addEventListener("click", () => { selectedGiftNumber = Number(button.dataset.giftNumber); giftGrid.querySelectorAll(".choice-gift").forEach((item) => item.classList.toggle("is-selected", item === button)); updateClue(); }));
   updateClue();
   choiceDialog.showModal();
 }
 
 function updateClue() {
-  const gift = state.gifts.find((item) => item.number === Number(giftNumber.value));
+  const gift = state.gifts.find((item) => item.number === selectedGiftNumber);
   choiceClue.textContent = gift ? `${gift.clueTitle}. ${gift.clueText}` : "";
 }
 
