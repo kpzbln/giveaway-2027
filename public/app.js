@@ -64,10 +64,11 @@ function render() {
 
 function slotMarkup(slot) {
   const date = formatDate(slot.slot_date);
-  if (slot.state === "locked") return `<article class="slot locked"><div><strong>${date}</strong><span>Откроется в 00:00</span></div><span class="slot-icon">✦</span></article>`;
-  if (slot.state === "available") return `<article class="slot available"><div><strong>${date}</strong><span>Можно выбрать один подарок</span></div><button class="button button-primary" data-select-slot="${slot.slot_date}">Выбрать</button></article>`;
+  const day = String(Number(slot.slot_date.slice(-2))).padStart(2, "0");
+  if (slot.state === "locked") return `<article class="slot locked"><span class="slot-number">${day}</span><div class="slot-copy"><strong>${date}</strong><span>Откроется в 00:00</span></div><span class="slot-icon">✦</span></article>`;
+  if (slot.state === "available") return `<article class="slot available"><span class="slot-number">${day}</span><div class="slot-copy"><strong>${date}</strong><span>Можно выбрать один подарок</span></div><button class="button button-primary" data-select-slot="${slot.slot_date}">Выбрать</button></article>`;
   const status = slot.state === "redeemed" ? `Подарок №${slot.gift_number} открыт` : `Выбран подарок №${slot.gift_number}`;
-  return `<article class="slot selected"><div><strong>${date}</strong><span>${status}</span></div><span class="slot-check">✓</span></article>`;
+  return `<article class="slot selected"><span class="slot-number">${day}</span><div class="slot-copy"><strong>${date}</strong><span>${status}</span></div><span class="slot-check">✓</span></article>`;
 }
 
 function openChoice(slotDate) {
