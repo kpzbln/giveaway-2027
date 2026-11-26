@@ -1,0 +1,11 @@
+{
+  "name": "giveaway",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Private December giveaway with gift selection and code redemption",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  }
+}
+
