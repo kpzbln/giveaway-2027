@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Giveaway — админка</title>
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <main class="shell">
+      <section id="admin-login" class="panel login-panel">
+        <p class="eyebrow">Giveaway · admin</p><h1>Администратор</h1>
+        <form id="admin-login-form" class="stack"><label>Пароль <input id="admin-password" type="password" required /></label><button class="button button-primary">Войти</button><p id="admin-error" class="error" hidden></p></form>
+      </section>
+      <section id="admin-app" hidden>
+        <header class="hero panel"><div><p class="eyebrow">Панель управления</p><h1>Подарки</h1><p id="admin-server-time" class="muted"></p></div><button id="admin-logout" class="button button-ghost">Выйти</button></header>
+        <section class="panel section-card"><div class="section-heading"><div><p class="eyebrow">Состояние</p><h2>Выборы и коды</h2></div><span id="admin-summary" class="pill"></span></div><div class="admin-table-wrap"><table><thead><tr><th>№</th><th>Подарок</th><th>Выбран</th><th>Статус</th><th>Код</th></tr></thead><tbody id="admin-gifts"></tbody></table></div></section>
+      </section>
+    </main>
+    <script type="module" src="/admin/admin.js"></script>
+  </body>
+</html>

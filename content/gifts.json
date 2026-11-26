@@ -1,0 +1,263 @@
+{
+    "season":  {
+                   "year":  2026,
+                   "timezone":  "Europe/Moscow"
+               },
+    "gifts":  [
+                  {
+                      "number":  1,
+                      "title":  "Zielinski \u0026 Rozen Black Vanilla",
+                      "details":  "парфюм · 10 мл",
+                      "clueTitle":  "Тёплая ванильная история",
+                      "clueText":  "Один маленький флакон может заметно изменить настроение.",
+                      "image":  "content/01.png"
+                  },
+                  {
+                      "number":  2,
+                      "title":  "The Act Virgin",
+                      "details":  "парфюмированная дымка для волос",
+                      "clueTitle":  "Облако для волос",
+                      "clueText":  "Лёгкий аромат, который остаётся после тебя невидимым шлейфом.",
+                      "image":  "content/02.png"
+                  },
+                  {
+                      "number":  3,
+                      "title":  "Hello Kitty Little Rose for You",
+                      "details":  "туалетная вода",
+                      "clueTitle":  "Розовый сюрприз",
+                      "clueText":  "Нежный аромат с маленькой знакомой героиней внутри истории.",
+                      "image":  "content/03.png"
+                  },
+                  {
+                      "number":  4,
+                      "title":  "Celimax The Real Noni Energy Ampoule Mask",
+                      "details":  "набор масок · 10 шт.",
+                      "clueTitle":  "Десять минут заботы",
+                      "clueText":  "Набор, который устроит коже маленький домашний SPA-день.",
+                      "image":  "content/4.png"
+                  },
+                  {
+                      "number":  5,
+                      "title":  "DARLING* The Bestie Set",
+                      "details":  "набор масок · 7 шт.",
+                      "clueTitle":  "Для лучших подруг",
+                      "clueText":  "Несколько масок для уютного вечера и приятного ритуала.",
+                      "image":  "content/5.png"
+                  },
+                  {
+                      "number":  6,
+                      "title":  "DARLING* Thirst Aid Kit",
+                      "details":  "набор масок · 5 шт.",
+                      "clueTitle":  "Скорая помощь для кожи",
+                      "clueText":  "Когда коже срочно хочется заботы, влаги и немного отдыха.",
+                      "image":  "content/6.png"
+                  },
+                  {
+                      "number":  7,
+                      "title":  "Round Lab 1025 Dokdo Cleansing Balm",
+                      "details":  "очищающий бальзам",
+                      "clueTitle":  "Первый шаг чистого вечера",
+                      "clueText":  "Таящийся бальзам, который помогает смыть с лица весь день.",
+                      "image":  "content/7.png"
+                  },
+                  {
+                      "number":  8,
+                      "title":  "Celimax Ji Woo Gae One Step Mild Cleansing Pad",
+                      "details":  "60 дисков",
+                      "clueTitle":  "Круги свежести",
+                      "clueText":  "Мягкий уход в готовом формате: открыл, провёл, почувствовал свежесть.",
+                      "image":  "content/8.png"
+                  },
+                  {
+                      "number":  9,
+                      "title":  "Celimax Ji Woo Gae Cica BHA Blemish Toner Pad Set",
+                      "details":  "80 дисков",
+                      "clueTitle":  "Зелёный помощник",
+                      "clueText":  "Диски для спокойного ухода и чистого ощущения после долгого дня.",
+                      "image":  "content/9.png"
+                  },
+                  {
+                      "number":  10,
+                      "title":  "Celimax Ji Woo Gae Heartleaf BHA Peeling Pad",
+                      "details":  "60 дисков",
+                      "clueTitle":  "Листик для гладкости",
+                      "clueText":  "Маленькие диски с большим планом на более гладкую кожу.",
+                      "image":  "content/10.png"
+                  },
+                  {
+                      "number":  11,
+                      "title":  "CURAPROX CS708",
+                      "details":  "щётки для имплантов и ортоконструкций · 3 шт.",
+                      "clueTitle":  "Точная забота",
+                      "clueText":  "Три маленьких помощника для особенно аккуратного ухода.",
+                      "image":  "content/11.png"
+                  },
+                  {
+                      "number":  12,
+                      "title":  "CURAPROX «Серый кит»",
+                      "details":  "3 одинаковых набора щёток",
+                      "clueTitle":  "Морской гость для улыбки",
+                      "clueText":  "Большая морская история, превращённая в полезный набор для улыбки.",
+                      "image":  "content/12.png"
+                  },
+                  {
+                      "number":  13,
+                      "title":  "CURAPROX CPS 06–011",
+                      "details":  "5 ёршиков, держатели UHS409 и UHS470 · 1 набор",
+                      "clueTitle":  "Тонкая работа",
+                      "clueText":  "Набор, который умеет добираться туда, куда обычная щётка не достаёт.",
+                      "image":  "content/13.png"
+                  },
+                  {
+                      "number":  14,
+                      "title":  "L.O.L. Surprise! Loves Care Bears Tots",
+                      "details":  null,
+                      "clueTitle":  "Заботливый малыш",
+                      "clueText":  "Маленький сюрприз из мира игрушечных друзей и добрых характеров.",
+                      "image":  "content/14.png"
+                  },
+                  {
+                      "number":  15,
+                      "title":  "L.O.L. Surprise! Loves Strawberry Shortcake",
+                      "details":  null,
+                      "clueTitle":  "Клубничное настроение",
+                      "clueText":  "Сладкая героиня уже совсем близко — и у неё особенный аромат истории.",
+                      "image":  "content/15.png"
+                  },
+                  {
+                      "number":  16,
+                      "title":  "ZURU FUGGLER",
+                      "details":  "брелок «Фаг-фуд» · в ассортименте",
+                      "clueTitle":  "Странный маленький спутник",
+                      "clueText":  "Необычная мордашка, которую можно взять с собой куда угодно.",
+                      "image":  "content/16.png"
+                  },
+                  {
+                      "number":  17,
+                      "title":  "L.O.L. Surprise! Headliners",
+                      "details":  "музыкальный фестиваль",
+                      "clueTitle":  "Сцена в миниатюре",
+                      "clueText":  "Маленькая музыкальная вечеринка, которую можно держать в руках.",
+                      "image":  "content/17.png"
+                  },
+                  {
+                      "number":  18,
+                      "title":  "Kinder Happy Hippo",
+                      "details":  "вафли с лесным орехом · 103,5 г",
+                      "clueTitle":  "Бегемотик к чаю",
+                      "clueText":  "Хрустящий молочный перекус для короткой и очень сладкой паузы.",
+                      "image":  "content/18.png"
+                  },
+                  {
+                      "number":  19,
+                      "title":  "Nutella",
+                      "details":  "ореховая паста с какао · 350 г",
+                      "clueTitle":  "Банка счастья",
+                      "clueText":  "Орехово-шоколадный повод для тоста, ложки и хорошего настроения.",
+                      "image":  "content/19.png"
+                  },
+                  {
+                      "number":  20,
+                      "title":  "Ritter Sport Duo",
+                      "details":  "особый и ягодный · по 218 г",
+                      "clueTitle":  "Две стороны сладкого",
+                      "clueText":  "Шоколадный дуэт, в котором каждый найдёт свою любимую половину.",
+                      "image":  "content/20.png"
+                  },
+                  {
+                      "number":  21,
+                      "title":  "Kinder Cards",
+                      "details":  "вафли · 128 г",
+                      "clueTitle":  "Хрустящая карточка",
+                      "clueText":  "Небольшой сладкий перекус, который удобно взять с собой.",
+                      "image":  "content/21.png"
+                  },
+                  {
+                      "number":  22,
+                      "title":  "Ahmad Tea «Пожелания»",
+                      "details":  "чайное ассорти · 35 г",
+                      "clueTitle":  "Чай с пожеланием",
+                      "clueText":  "Ассорти, чтобы выбрать вкус под настроение и заварить маленький уютный вечер.",
+                      "image":  "content/22.png"
+                  },
+                  {
+                      "number":  23,
+                      "title":  "Kinder Chocolate ½ метра",
+                      "details":  "шоколад с молочной начинкой · 300 г",
+                      "clueTitle":  "Шоколадная линейка",
+                      "clueText":  "Сладкий подарок, который заметно длиннее обычной шоколадки.",
+                      "image":  "content/23.png"
+                  },
+                  {
+                      "number":  24,
+                      "title":  "M\u0026M’s и друзья",
+                      "details":  "набор с настольной игрой · 322 г",
+                      "clueTitle":  "Сладкая партия",
+                      "clueText":  "Здесь можно и сыграть, и найти что-то яркое для сладкого настроения.",
+                      "image":  "content/24.png"
+                  },
+                  {
+                      "number":  25,
+                      "title":  "Lindt Lindor",
+                      "details":  "клубника со сливками · 200 г",
+                      "clueTitle":  "Клубничное облако",
+                      "clueText":  "Шоколадная оболочка скрывает внутри мягкую и нежную начинку.",
+                      "image":  "content/25.png"
+                  },
+                  {
+                      "number":  26,
+                      "title":  "Медвежонок Барни",
+                      "details":  "банан-йогурт и клубника · по 150 г",
+                      "clueTitle":  "Два медвежьих вкуса",
+                      "clueText":  "Кто-то пушистый заглянул на сладкий перекус сразу с двумя вариантами.",
+                      "image":  "content/26.png"
+                  },
+                  {
+                      "number":  27,
+                      "title":  "Kinder Mini Friends",
+                      "details":  "молочная начинка и печенье · по 122 г",
+                      "clueTitle":  "Маленькая компания",
+                      "clueText":  "Молочный перекус с печеньем для дружной сладкой паузы.",
+                      "image":  "content/27.png"
+                  },
+                  {
+                      "number":  28,
+                      "title":  "Ameri French Truffles",
+                      "details":  "«Рождество в Париже» · 250 г",
+                      "clueTitle":  "Рождество в Париже",
+                      "clueText":  "Французское настроение в коробке — для красивого зимнего вечера.",
+                      "image":  "content/28.png"
+                  },
+                  {
+                      "number":  29,
+                      "title":  "Ahmad Tea Four Seasons",
+                      "details":  "чайное ассорти, 15 вкусов · 180 г",
+                      "clueTitle":  "Четыре времени года",
+                      "clueText":  "Много вкусов и один чайный ритуал, который можно менять каждый день.",
+                      "image":  "content/29.png"
+                  },
+                  {
+                      "number":  30,
+                      "title":  "Kinder \u0026 Co",
+                      "details":  "кондитерский набор · 174 г",
+                      "clueTitle":  "Маленький кондитерский праздник",
+                      "clueText":  "Сладкая компания для вечера, когда хочется попробовать понемногу всего.",
+                      "image":  "content/30.png"
+                  },
+                  {
+                      "number":  31,
+                      "title":  "Pergale Magic of Winter",
+                      "details":  "молочное шоколадное ассорти · 171 г",
+                      "clueTitle":  "Магия зимы",
+                      "clueText":  "Праздничный шоколадный финал с настроением снежного вечера.",
+                      "image":  "content/31.png"
+                  }
+              ],
+    "mainGift":  {
+                     "title":  "Главный подарок",
+                     "details":  "Будет добавлен позже",
+                     "clueTitle":  "Самый большой сюрприз",
+                     "clueText":  "Он появится после полуночи и будет ждать отдельного кода.",
+                     "image":  null
+                 }
+}

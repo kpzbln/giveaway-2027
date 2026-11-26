@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#18223d" />
+    <title>Тридцать один сюрприз</title>
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <main class="shell">
+      <section id="login-view" class="panel login-panel">
+        <p class="eyebrow">Приватный giveaway</p>
+        <h1>Тридцать один сюрприз</h1>
+        <p class="muted">Каждый день появляется новый выбор. Настоящий подарок откроется по коду.</p>
+        <form id="login-form" class="stack">
+          <label>Пароль <input id="login-password" type="password" autocomplete="current-password" required /></label>
+          <button class="button button-primary" type="submit">Войти</button>
+          <p id="login-error" class="error" role="alert" hidden></p>
+        </form>
+      </section>
+
+      <section id="app-view" hidden>
+        <header class="hero panel">
+          <div>
+            <p class="eyebrow">Декабрьский подарок</p>
+            <h1>Выбирай свой сюрприз</h1>
+            <p id="server-time" class="muted"></p>
+          </div>
+          <button id="logout-button" class="button button-ghost" type="button">Выйти</button>
+        </header>
+
+        <section class="stats">
+          <div class="stat panel"><strong id="selected-count">0</strong><span>выбрано</span></div>
+          <div class="stat panel"><strong id="redeemed-count">0</strong><span>открыто</span></div>
+          <div class="stat panel"><strong id="available-count">0</strong><span>доступно сейчас</span></div>
+        </section>
+
+        <section class="panel section-card">
+          <div class="section-heading"><div><p class="eyebrow">Каждый день</p><h2>Доступные выборы</h2></div><span id="season-label" class="pill"></span></div>
+          <div id="slots" class="slots"></div>
+        </section>
+
+        <section class="panel section-card">
+          <div class="section-heading"><div><p class="eyebrow">Когда подарок уже у тебя</p><h2>Введи код</h2></div></div>
+          <form id="redeem-form" class="redeem-form">
+            <input id="redeem-code" placeholder="Например, GFT-ABCD-1234" autocomplete="one-time-code" required />
+            <button class="button button-primary" type="submit">Открыть</button>
+          </form>
+          <p id="redeem-message" class="message" role="status" hidden></p>
+          <article id="revealed-gift" class="revealed panel-inset" hidden></article>
+        </section>
+
+        <section class="panel section-card main-gift-card">
+          <div class="section-heading"><div><p class="eyebrow">1 января</p><h2>Главный подарок</h2></div><span id="main-state" class="pill"></span></div>
+          <p id="main-text" class="muted"></p>
+        </section>
+      </section>
+    </main>
+
+    <dialog id="choice-dialog">
+      <form method="dialog" class="dialog-card" id="choice-form">
+        <button class="dialog-close" value="cancel" aria-label="Закрыть">×</button>
+        <p class="eyebrow">Выбор подарка</p>
+        <h2 id="choice-title">Выбери один номер</h2>
+        <p class="muted">Подсказка появится после выбора номера. Сам подарок останется тайной до кода.</p>
+        <label>Номер подарка <select id="gift-number" required></select></label>
+        <p id="choice-clue" class="clue"></p>
+        <div class="dialog-actions"><button id="random-choice" class="button button-ghost" type="button">Случайный</button><button id="confirm-choice" class="button button-primary" value="default">Забронировать</button></div>
+        <p id="choice-error" class="error" role="alert" hidden></p>
+      </form>
+    </dialog>
+    <script type="module" src="/app.js"></script>
+  </body>
+</html>
