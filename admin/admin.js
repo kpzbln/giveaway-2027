@@ -18,7 +18,7 @@ async function generateCodes(rotateUnused) {
   message.hidden = false;
   if (response.ok && response.data.codes.length) { document.querySelector("#code-sheet").textContent = response.data.codes.map((item) => `${item.type === "main" ? "Главный подарок" : `Подарок №${item.number}`}\t${formatCode(item.code)}`).join("\n"); document.querySelector("#code-sheet").hidden = false; document.querySelector("#print-codes").hidden = false; }
   await load();
-});
+}
 document.querySelector("#create-batch").addEventListener("click", async () => {
   const label = document.querySelector("#batch-label").value.trim();
   const selectionIds = [...document.querySelectorAll("[data-selection-id]:checked")].map((input) => Number(input.dataset.selectionId));
