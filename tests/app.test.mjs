@@ -5,8 +5,6 @@ import path from "node:path";
 import test from "node:test";
 import { createApp } from "../server/app.mjs";
 import { hashCode, sessionCookie } from "../server/auth.mjs";
-import { createDatabase } from "../server/db.mjs";
-import { readConfig } from "../server/config.mjs";
 
 test("recipient can select a unique gift and redeem its code", async () => {
   const temp = await fs.mkdtemp(path.join(os.tmpdir(), "giveaway-test-"));
@@ -154,33 +152,6 @@ test("out-of-order gift redemption updates only its selection and reveals its da
   } finally {
     await new Promise((resolve) => server.close(resolve));
     db.close();
-  }
-});
-
-test("startup restores an activated code's gift without changing pending gifts", async () => {
-  const temp = await fs.mkdtemp(path.join(os.tmpdir(), "giveaway-recovery-"));
-  const config = { ...readConfig(), dbPath: path.join(temp, "test.sqlite"), seasonYear: 2025 };
-  let db;
-  try {
-    db = await createDatabase(config);
-    const insert = db.prepare("INSERT INTO selections (slot_id, gift_id, selected_at, mode) VALUES (?, ?, ?, 'manual')");
-    const stamp = "2026-12-01T07:57:43.549Z";
-    insert.run(1, 28, stamp);
-    insert.run(2, 1, stamp);
-    db.prepare("INSERT INTO codes (code_hash, code_hint, gift_id, redeemed_at) VALUES (?, ?, ?, ?)").run(hashCode("123456", config), "3456", 28, stamp);
-    db.close();
-    db = await createDatabase(config);
-    const recovered = db.prepare("SELECT status, redeemed_at, delivery_status FROM selections WHERE gift_id = 28").get();
-    assert.equal(recovered.status, "redeemed");
-    assert.equal(recovered.redeemed_at, stamp);
-    assert.equal(recovered.delivery_status, "delivered");
-    assert.equal(db.prepare("SELECT status FROM selections WHERE gift_id = 1").get().status, "selected");
-    db.close();
-    db = await createDatabase(config);
-    assert.equal(db.prepare("SELECT redeemed_at FROM selections WHERE gift_id = 28").get().redeemed_at, stamp);
-  } finally {
-    db?.close();
-    await fs.rm(temp, { recursive: true, force: true });
   }
 });
 

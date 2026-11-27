@@ -12,7 +12,6 @@ Planned areas:
 - `content/` — tracked gift catalog, source images and non-secret metadata;
 - `public/images/` — images referenced by the catalog;
 - `server/` — API, authentication and server-side time checks;
-- `migrations/` — SQLite schema changes;
 - `scripts/` — code generation, backups and deployment helpers;
 - `tests/` — unit and browser tests.
 
@@ -31,8 +30,7 @@ and code redemption.
 
 `npm run generate:codes` creates missing six-digit gift and main-gift codes in the
 ignored `data/generated-codes.txt` file. They are entered as `123 456` or
-`123456`; keep the generated file private and never commit it. The admin screen
-can rotate all unused codes before the first physical delivery.
+`123456`; keep the generated file private and never commit it.
 
 The admin screen can generate a code sheet, print it, and track each selected
 gift's delivery and activation separately. Statuses refresh automatically while
@@ -42,8 +40,6 @@ delivery batches and CSV export are intentionally not part of the application.
 The recipient page includes today's selection and a list of gifts awaiting
 redemption. Today's card offers gift selection, then shows the clue until the
 code is redeemed, and the gift's title, description and image afterwards.
-At startup, previously redeemed codes repair any incomplete selection status
-left by older application versions.
 
 Run `npm run backup:db` from a scheduled server task. It creates a consistent
 SQLite backup next to the configured database or in `GIVEAWAY_BACKUP_DIR`.

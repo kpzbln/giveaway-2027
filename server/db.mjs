@@ -28,7 +28,7 @@ const schema = `
     slot_id INTEGER UNIQUE NOT NULL REFERENCES slots(id),
     gift_id INTEGER UNIQUE NOT NULL REFERENCES gifts(id),
     selected_at TEXT NOT NULL,
-    mode TEXT NOT NULL CHECK (mode IN ('manual', 'random')),
+    mode TEXT NOT NULL DEFAULT 'manual' CHECK (mode = 'manual'),
     status TEXT NOT NULL DEFAULT 'selected' CHECK (status IN ('selected', 'delivered', 'redeemed')),
     delivery_status TEXT NOT NULL DEFAULT 'pending' CHECK (delivery_status IN ('pending', 'packed', 'delivered')),
     redeemed_at TEXT
@@ -58,33 +58,8 @@ export async function createDatabase(config) {
   await fs.mkdir(path.dirname(config.dbPath), { recursive: true });
   const db = new DatabaseSync(config.dbPath);
   db.exec(schema);
-  migrateDatabase(db);
   await seedCatalog(db, config);
-  // Repair selections left behind by the earlier gift/selection ID collision.
-  db.exec(`
-    UPDATE selections
-    SET status = 'redeemed',
-        redeemed_at = (SELECT redeemed_at FROM codes WHERE gift_id = selections.gift_id),
-        delivery_status = 'delivered'
-    WHERE EXISTS (SELECT 1 FROM codes WHERE gift_id = selections.gift_id AND redeemed_at IS NOT NULL)
-      AND (status != 'redeemed' OR redeemed_at IS NULL OR delivery_status != 'delivered');
-  `);
   return db;
-}
-
-function migrateDatabase(db) {
-  try {
-    db.exec("ALTER TABLE selections ADD COLUMN delivery_status TEXT NOT NULL DEFAULT 'pending'");
-  } catch (error) {
-    if (!String(error.message).includes("duplicate column name")) throw error;
-  }
-  try {
-    db.exec("ALTER TABLE codes ADD COLUMN code_value TEXT");
-  } catch (error) {
-    if (!String(error.message).includes("duplicate column name")) throw error;
-  }
-  // Legacy batch tables are no longer part of the single-season giveaway model.
-  db.exec("DROP TABLE IF EXISTS delivery_batch_items; DROP TABLE IF EXISTS delivery_batches;");
 }
 
 async function readCatalog() {
