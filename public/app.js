@@ -6,6 +6,14 @@ const choiceDialog = document.querySelector("#choice-dialog");
 const giftGrid = document.querySelector("#gift-grid");
 const choiceClue = document.querySelector("#choice-clue");
 const choiceError = document.querySelector("#choice-error");
+const giftDialog = document.querySelector("#gift-dialog");
+const giftDialogClose = document.querySelector("#gift-dialog-close");
+const giftDialogCloseAction = document.querySelector("#gift-dialog-close-action");
+const giftDialogEyebrow = document.querySelector("#gift-dialog-eyebrow");
+const giftDialogTitle = document.querySelector("#gift-dialog-title");
+const giftDialogDescription = document.querySelector("#gift-dialog-description");
+const giftDialogImageWrap = document.querySelector("#gift-dialog-image-wrap");
+const giftDialogImage = document.querySelector("#gift-dialog-image");
 let state;
 let activeSlot;
 let selectedGiftNumber = null;
@@ -25,11 +33,11 @@ document.querySelector("#redeem-form").addEventListener("submit", async (event) 
   message.textContent = response.ok ? "Подарок открыт." : (response.data.error || "Не удалось открыть код");
   message.className = `message ${response.ok ? "success" : "error"}`;
   message.hidden = false;
-  if (response.ok) { renderReveal(response.data); await loadState(); }
-});
-document.querySelector("#random-choice").addEventListener("click", async () => {
-  if (!activeSlot) return;
-  await choose(`/api/select-random`, { slotDate: activeSlot });
+  if (response.ok) {
+    document.querySelector("#redeem-code").value = "";
+    openGiftDialog(response.data.gift || response.data.mainGift, "revealed");
+    await loadState();
+  }
 });
 document.querySelector("#confirm-choice").addEventListener("click", async (event) => {
   event.preventDefault();
@@ -54,18 +62,24 @@ function render() {
   document.querySelector("#selected-count").textContent = selected;
   document.querySelector("#redeemed-count").textContent = redeemed;
   document.querySelector("#available-count").textContent = available;
-  document.querySelector("#server-time").textContent = `Серверное время: ${formatDate(state.serverNow)} · ${state.season.timezone}`;
   document.querySelector("#season-label").textContent = `${state.season.year} год`;
   renderCountdown();
   document.querySelector("#slots").innerHTML = state.slots.map(slotMarkup).join("");
   document.querySelectorAll("[data-select-slot]").forEach((button) => button.addEventListener("click", () => openChoice(button.dataset.selectSlot)));
+  document.querySelectorAll("[data-open-slot]").forEach((button) => button.addEventListener("click", () => openSlot(button.dataset.openSlot)));
   const main = state.mainGift;
   document.querySelector("#main-state").textContent = main.state === "redeemed" ? "Открыт" : main.state === "available" ? "Код можно ввести" : "Закрыт до 1 января";
   document.querySelector("#main-text").textContent = main.state === "locked" ? "Главный сюрприз ждёт отдельного кода после полуночи." : main.state === "available" ? "Введи код из главного подарка выше." : "Главный подарок уже открыт.";
   const opened = state.gifts.filter((gift) => gift.redeemed);
   document.querySelector("#history-section").hidden = !opened.length;
   document.querySelector("#history-count").textContent = `${opened.length} из 31`;
-  document.querySelector("#opened-history").innerHTML = opened.map((gift) => `<article class="history-item"><span class="history-number">${String(gift.number).padStart(2, "0")}</span><div><strong>${escapeHtml(gift.title || `Подарок №${gift.number}`)}</strong><span>${escapeHtml(gift.details || gift.clueTitle)}</span></div></article>`).join("");
+  document.querySelector("#opened-history").innerHTML = opened.map((gift) => `<button type="button" class="history-item" data-history-gift="${gift.number}"><span class="history-number">${String(gift.number).padStart(2, "0")}</span><span><strong>${escapeHtml(gift.title || `Подарок №${gift.number}`)}</strong><span>${escapeHtml(gift.details || gift.clueTitle)}</span></span></button>`).join("");
+  document.querySelectorAll("[data-history-gift]").forEach((button) => button.addEventListener("click", () => openGiftDialog(state.gifts.find((gift) => gift.number === Number(button.dataset.historyGift)), "revealed")));
+  const mainOpen = document.querySelector("#main-open");
+  mainOpen.hidden = main.state !== "redeemed";
+  mainOpen.onclick = () => openGiftDialog(main, "revealed");
+  renderPending();
+  renderToday();
 }
 
 function renderCountdown() {
@@ -86,7 +100,77 @@ function slotMarkup(slot) {
   if (slot.state === "locked") return `<article class="slot locked"><span class="slot-number">${day}</span><div class="slot-copy"><strong>${date}</strong><span>Откроется в 00:00</span></div><span class="slot-icon">✦</span></article>`;
   if (slot.state === "available") return `<article class="slot available"><span class="slot-number">${day}</span><div class="slot-copy"><strong>${date}</strong><span>Можно выбрать один подарок</span></div><button class="button button-primary" data-select-slot="${slot.slot_date}">Выбрать</button></article>`;
   const status = slot.state === "redeemed" ? `Подарок №${slot.gift_number} открыт` : `Выбран подарок №${slot.gift_number}`;
-  return `<article class="slot selected"><span class="slot-number">${day}</span><div class="slot-copy"><strong>${date}</strong><span>${status}</span></div><span class="slot-check">✓</span></article>`;
+  return `<button class="slot selected slot-button" type="button" data-open-slot="${slot.slot_date}"><span class="slot-number">${day}</span><div class="slot-copy"><strong>${date}</strong><span>${status}</span></div><span class="slot-check">✓</span></button>`;
+}
+
+function renderPending() {
+  const pending = state.gifts.filter((gift) => gift.selected && !gift.redeemed);
+  document.querySelector("#pending-empty").hidden = pending.length > 0;
+  document.querySelector("#pending-count").textContent = `${pending.length}`;
+  document.querySelector("#pending-gifts").innerHTML = pending.map((gift) => {
+    const slot = state.slots.find((item) => item.gift_number === gift.number);
+    return `<button class="pending-gift" type="button" data-pending-gift="${gift.number}"><span class="pending-number">${String(gift.number).padStart(2, "0")}</span><span><strong>${escapeHtml(gift.clueTitle)}</strong><small>${slot ? formatDate(slot.slot_date) : ""} · подарок №${gift.number} · ожидает кода</small></span><span>›</span></button>`;
+  }).join("");
+  document.querySelectorAll("[data-pending-gift]").forEach((button) => button.addEventListener("click", () => openGiftDialog(state.gifts.find((gift) => gift.number === Number(button.dataset.pendingGift)), "pending")));
+}
+
+function renderToday() {
+  const parts = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: state.season.timezone, year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(new Date(state.serverNow)).map((part) => [part.type, part.value]));
+  const todayKey = `${parts.year}-${parts.month}-${parts.day}`;
+  const today = state.slots.find((slot) => slot.slot_date === todayKey);
+  const title = document.querySelector("#today-title");
+  const text = document.querySelector("#today-text");
+  const action = document.querySelector("#today-open");
+  const name = document.querySelector("#today-gift-name");
+  const imageWrap = document.querySelector("#today-image-wrap");
+  const image = document.querySelector("#today-image");
+  name.hidden = true;
+  imageWrap.hidden = true;
+  image.removeAttribute("src");
+  image.alt = "";
+  action.onclick = null;
+  if (!today) { title.textContent = "Сегодняшний подарок"; text.textContent = "Сегодня нет слота текущего сезона."; document.querySelector("#today-state").textContent = "Вне сезона"; action.hidden = true; return; }
+  const gift = today.gift_number ? state.gifts.find((item) => item.number === today.gift_number) : null;
+  document.querySelector("#today-state").textContent = today.state === "redeemed" ? "Получен" : today.state === "selected" ? "Выбран" : today.state === "available" ? "Можно выбрать" : "Закрыт";
+  title.textContent = `Подарок за ${formatDate(today.slot_date)}`;
+  if (gift) {
+    const received = today.state === "redeemed";
+    name.hidden = false;
+    name.textContent = received ? gift.title : gift.clueTitle;
+    text.textContent = received ? gift.details : gift.clueText;
+    if (received && gift.image) {
+      imageWrap.hidden = false;
+      image.src = gift.image;
+      image.alt = gift.title;
+    }
+    action.hidden = false;
+    action.textContent = received ? "Посмотреть подарок" : "Посмотреть выбор";
+    action.onclick = () => openGiftDialog(gift, received ? "revealed" : "pending");
+  } else {
+    text.textContent = today.state === "available" ? "Выбери один подарок на сегодня." : "Сегодняшний выбор откроется в 00:00.";
+    action.hidden = today.state !== "available";
+    action.textContent = "Выбрать сегодняшний подарок";
+    action.onclick = () => openChoice(today.slot_date);
+  }
+}
+
+function openSlot(slotDate) {
+  const slot = state.slots.find((item) => item.slot_date === slotDate);
+  const gift = state.gifts.find((item) => item.number === slot?.gift_number);
+  if (gift) openGiftDialog(gift, slot.state === "redeemed" ? "revealed" : "pending");
+}
+
+function openGiftDialog(gift, mode) {
+  if (!gift) return;
+  const revealed = mode === "revealed" || gift.redeemed;
+  giftDialogEyebrow.textContent = revealed ? "Подарок открыт" : "Подарок выбран";
+  giftDialogTitle.textContent = revealed ? (gift.title || `Подарок №${gift.number}`) : `Подарок №${gift.number}`;
+  giftDialogDescription.textContent = revealed ? (gift.details || "Подарок уже открыт.") : `${gift.clueTitle}. ${gift.clueText}`;
+  giftDialogImageWrap.hidden = !revealed || !gift.image;
+  giftDialogImage.removeAttribute("src");
+  giftDialogImage.alt = "";
+  if (revealed && gift.image) { giftDialogImage.src = gift.image; giftDialogImage.alt = gift.title || `Подарок №${gift.number}`; }
+  giftDialog.showModal();
 }
 
 function openChoice(slotDate) {
@@ -112,13 +196,8 @@ async function choose(url, body) {
   await loadState();
 }
 
-function renderReveal(data) {
-  const gift = data.gift || data.mainGift;
-  if (!gift) return;
-  const block = document.querySelector("#revealed-gift");
-  block.hidden = false;
-  block.innerHTML = `<p class="eyebrow">Подарок открыт</p><h3>${escapeHtml(gift.title || "Главный подарок")}</h3><p>${escapeHtml(gift.details || "")}</p>${gift.image ? `<img src="${gift.image}" alt="${escapeHtml(gift.title || "Подарок")}" />` : ""}`;
-}
+giftDialogClose.addEventListener("click", () => giftDialog.close());
+giftDialogCloseAction.addEventListener("click", () => giftDialog.close());
 
 async function request(url, options = {}) {
   const response = await fetch(url, { method: options.method || "GET", headers: options.body ? { "Content-Type": "application/json" } : {}, body: options.body ? JSON.stringify(options.body) : undefined });
@@ -135,3 +214,6 @@ function escapeHtml(value) { return String(value ?? "").replace(/[&<>"']/g, (cha
 
 loadState();
 window.setInterval(() => { if (state) renderCountdown(); }, 1000);
+window.addEventListener("focus", () => loadState());
+document.addEventListener("visibilitychange", () => { if (!document.hidden) loadState(); });
+window.setInterval(() => { if (!document.hidden && !appView.hidden && !choiceDialog.open && !giftDialog.open) loadState(); }, 15000);

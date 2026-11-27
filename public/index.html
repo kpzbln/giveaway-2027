@@ -25,7 +25,6 @@
           <div>
             <p class="eyebrow">Декабрьский подарок</p>
             <h1>Выбирай свой сюрприз</h1>
-            <p id="server-time" class="muted"></p>
             <p id="next-countdown" class="hero-countdown"></p>
           </div>
           <button id="logout-button" class="button button-ghost" type="button">Выйти</button>
@@ -37,14 +36,27 @@
           <div class="stat panel"><strong id="available-count">0</strong><span>доступно сейчас</span></div>
         </section>
 
+        <section class="panel section-card today-section" id="today-section">
+          <div class="section-heading"><div><p class="eyebrow">Сегодня</p><h2 id="today-title">Сегодняшний подарок</h2></div><span id="today-state" class="pill"></span></div>
+          <h3 id="today-gift-name" hidden></h3>
+          <p id="today-text" class="muted"></p>
+          <div id="today-image-wrap" class="gift-dialog-image-wrap" hidden><img id="today-image" alt="" /></div>
+          <button id="today-open" class="button button-primary" type="button" hidden>Открыть информацию</button>
+        </section>
+
+        <section class="panel section-card" id="pending-section">
+          <div class="section-heading"><div><p class="eyebrow">Твой выбор</p><h2>Ожидают получения</h2></div><span id="pending-count" class="pill"></span></div>
+          <p id="pending-empty" class="muted">Здесь появятся выбранные подарки, для которых ты ещё не ввела код.</p>
+          <div id="pending-gifts" class="pending-gifts"></div>
+        </section>
+
         <section class="panel section-card">
           <div class="section-heading"><div><p class="eyebrow">Когда подарок уже у тебя</p><h2>Введи код</h2></div></div>
           <form id="redeem-form" class="redeem-form">
-            <input id="redeem-code" placeholder="Например, 197 043" inputmode="numeric" autocomplete="one-time-code" required />
+            <input id="redeem-code" aria-label="Шестизначный код подарка" placeholder="Например, 197 043" inputmode="numeric" autocomplete="one-time-code" required />
             <button class="button button-primary" type="submit">Открыть</button>
           </form>
           <p id="redeem-message" class="message" role="status" hidden></p>
-          <article id="revealed-gift" class="revealed panel-inset" hidden></article>
         </section>
 
         <section class="panel section-card">
@@ -55,6 +67,7 @@
         <section class="panel section-card main-gift-card">
           <div class="section-heading"><div><p class="eyebrow">1 января</p><h2>Главный подарок</h2></div><span id="main-state" class="pill"></span></div>
           <p id="main-text" class="muted"></p>
+          <button id="main-open" class="button button-primary" type="button" hidden>Посмотреть главный подарок</button>
         </section>
 
         <section class="panel section-card" id="history-section" hidden>
@@ -64,15 +77,26 @@
       </section>
     </main>
 
+    <dialog id="gift-dialog" aria-labelledby="gift-dialog-title" aria-describedby="gift-dialog-description">
+      <article class="dialog-card gift-dialog-card">
+        <button id="gift-dialog-close" class="dialog-close" type="button" aria-label="Закрыть">×</button>
+        <p id="gift-dialog-eyebrow" class="eyebrow">Подарок</p>
+        <h2 id="gift-dialog-title"></h2>
+        <p id="gift-dialog-description" class="muted"></p>
+        <div id="gift-dialog-image-wrap" class="gift-dialog-image-wrap" hidden><img id="gift-dialog-image" alt="" /></div>
+        <button id="gift-dialog-close-action" class="button button-primary" type="button">Закрыть</button>
+      </article>
+    </dialog>
+
     <dialog id="choice-dialog">
       <form method="dialog" class="dialog-card" id="choice-form">
         <button class="dialog-close" value="cancel" aria-label="Закрыть">×</button>
         <p class="eyebrow">Выбор подарка</p>
         <h2 id="choice-title">Выбери один номер</h2>
-        <p class="muted">Подсказка появится после выбора номера. Сам подарок останется тайной до кода.</p>
+        <p class="muted">Выбери номер по подсказке. Сам подарок останется тайной до кода.</p>
         <div><span class="field-label">Номер подарка</span><div id="gift-grid" class="choice-grid" aria-label="Свободные номера подарков"></div></div>
         <p id="choice-clue" class="clue"></p>
-        <div class="dialog-actions"><button id="random-choice" class="button button-ghost" type="button">Случайный</button><button id="confirm-choice" class="button button-primary" value="default">Забронировать</button></div>
+        <div class="dialog-actions"><button id="confirm-choice" class="button button-primary" value="default">Забронировать</button></div>
         <p id="choice-error" class="error" role="alert" hidden></p>
       </form>
     </dialog>

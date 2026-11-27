@@ -34,17 +34,25 @@ ignored `data/generated-codes.txt` file. They are entered as `123 456` or
 `123456`; keep the generated file private and never commit it. The admin screen
 can rotate all unused codes before the first physical delivery.
 
-The admin screen can also generate a one-time code sheet, print it, select
-unredeemed gifts into a delivery batch and track `selected`, `packed` and
-`delivered` states. These actions are recorded in the SQLite audit log.
+The admin screen can generate a code sheet, print it, and track each selected
+gift's delivery and activation separately. Statuses refresh automatically while
+the page is open. There is one manual selection flow; random selection,
+delivery batches and CSV export are intentionally not part of the application.
+
+The recipient page includes today's selection and a list of gifts awaiting
+redemption. Today's card offers gift selection, then shows the clue until the
+code is redeemed, and the gift's title, description and image afterwards.
+At startup, previously redeemed codes repair any incomplete selection status
+left by older application versions.
 
 Run `npm run backup:db` from a scheduled server task. It creates a consistent
 SQLite backup next to the configured database or in `GIVEAWAY_BACKUP_DIR`.
 
 Fill the catalog in `content/gifts.json`. Each item needs a unique `number` from
 1 to 31, an admin-facing `title`, a short `clueTitle`, a non-revealing `clueText`
-and an image path relative to the project root. The current source images can
-stay in `content/`; the build step can later optimize or copy them into
-`public/images/`. Do not put redemption codes or passwords in this file; codes
-will be generated separately and stored as hashes by the server.
+and an image path relative to the project root. Images remain in `content/`
+and are served through the authenticated API after redemption. Do not put
+redemption codes or passwords in this file. Codes are generated separately;
+the private database stores their hashes for validation and their values for
+viewing in the admin screen. Keep database backups private as well.
 

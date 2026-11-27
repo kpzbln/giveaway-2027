@@ -44,17 +44,6 @@ const schema = `
   );
   CREATE INDEX IF NOT EXISTS selections_status_idx ON selections(status);
   CREATE INDEX IF NOT EXISTS codes_main_idx ON codes(is_main);
-  CREATE TABLE IF NOT EXISTS delivery_batches (
-    id INTEGER PRIMARY KEY,
-    label TEXT NOT NULL,
-    created_at TEXT NOT NULL,
-    status TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'delivered'))
-  );
-  CREATE TABLE IF NOT EXISTS delivery_batch_items (
-    batch_id INTEGER NOT NULL REFERENCES delivery_batches(id) ON DELETE CASCADE,
-    selection_id INTEGER UNIQUE NOT NULL REFERENCES selections(id) ON DELETE CASCADE,
-    PRIMARY KEY (batch_id, selection_id)
-  );
   CREATE TABLE IF NOT EXISTS audit_log (
     id INTEGER PRIMARY KEY,
     action TEXT NOT NULL,
@@ -71,6 +60,15 @@ export async function createDatabase(config) {
   db.exec(schema);
   migrateDatabase(db);
   await seedCatalog(db, config);
+  // Repair selections left behind by the earlier gift/selection ID collision.
+  db.exec(`
+    UPDATE selections
+    SET status = 'redeemed',
+        redeemed_at = (SELECT redeemed_at FROM codes WHERE gift_id = selections.gift_id),
+        delivery_status = 'delivered'
+    WHERE EXISTS (SELECT 1 FROM codes WHERE gift_id = selections.gift_id AND redeemed_at IS NOT NULL)
+      AND (status != 'redeemed' OR redeemed_at IS NULL OR delivery_status != 'delivered');
+  `);
   return db;
 }
 
@@ -85,6 +83,8 @@ function migrateDatabase(db) {
   } catch (error) {
     if (!String(error.message).includes("duplicate column name")) throw error;
   }
+  // Legacy batch tables are no longer part of the single-season giveaway model.
+  db.exec("DROP TABLE IF EXISTS delivery_batch_items; DROP TABLE IF EXISTS delivery_batches;");
 }
 
 async function readCatalog() {
