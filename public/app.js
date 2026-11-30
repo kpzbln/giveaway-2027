@@ -19,6 +19,8 @@ let spinFinishTimer = null;
 let choosing = false;
 let revealPulseNumber = null;
 let showingPreseason = false;
+let renderedGiftState = null;
+let redeeming = false;
 
 loginForm.addEventListener("submit", async (event) => {
   event.preventDefault();
@@ -58,11 +60,17 @@ document
   .querySelector("#redeem-form")
   .addEventListener("submit", async (event) => {
     event.preventDefault();
+    if (redeeming) return;
+    redeeming = true;
+    const button = event.currentTarget.querySelector("button");
+    button.disabled = true;
     const message = document.querySelector("#redeem-message");
     const response = await request("/api/redeem", {
       method: "POST",
       body: { code: document.querySelector("#redeem-code").value },
     });
+    redeeming = false;
+    button.disabled = false;
     if (!response.ok) {
       message.textContent = response.data.error || "Не удалось открыть код";
       message.className = "message error";
@@ -104,10 +112,17 @@ choiceDialog.addEventListener("close", () => {
 async function loadState() {
   const response = await request("/api/state");
   if (!response.ok) {
+    if (response.status !== 401 && state) return;
     document.body.removeAttribute("data-auth-pending");
     loginView.hidden = false;
     sealedView.hidden = true;
     appView.hidden = true;
+    welcomeOverlay.hidden = true;
+    document.body.classList.remove("intro-open");
+    if (response.status !== 401) {
+      loginError.textContent = response.data.error;
+      loginError.hidden = false;
+    }
     return;
   }
   state = response.data;
@@ -215,6 +230,9 @@ function renderCurrentPrize() {
 }
 
 function renderSelectedGifts() {
+  const signature = JSON.stringify([state.gifts, state.slots]);
+  if (renderedGiftState === signature && !revealPulseNumber) return;
+  renderedGiftState = signature;
   const selectedSlots = state.slots
     .filter((slot) => slot.state === "selected" || slot.state === "redeemed")
     .sort((a, b) => b.slot_date.localeCompare(a.slot_date));
@@ -232,10 +250,9 @@ function renderSelectedGifts() {
       const gift = state.gifts.find((item) => item.number === slot.gift_number);
       if (!gift) return "";
       const redeemed = slot.state === "redeemed";
-      //const clue = `${gift.clueTitle}. ${gift.clueText}`;
-      const clue = `${gift.clueText}`;
+      const clue = gift.clueText;
       const body = redeemed
-        ? `<div class="revealed-gift-content"><div class="revealed-gift-image"><img src="${escapeHtml(gift.image || "")}" alt="${escapeHtml(gift.title || `Подарок №${gift.number}`)}" /></div><div><h3>${escapeHtml(gift.title || `Подарок №${gift.number}`)}</h3><p>${escapeHtml(gift.details || "Подарок уже открыт — самое время его распаковать.")}</p><p class="gift-clue"><b>Твоя подсказка:</b> ${escapeHtml(clue)}</p></div></div>`
+        ? `<div class="revealed-gift-content"><div class="revealed-gift-image"><img src="${escapeHtml(gift.image || "")}" alt="${escapeHtml(gift.title || `Подарок №${gift.number}`)}" loading="lazy" decoding="async" /></div><div><h3>${escapeHtml(gift.title || `Подарок №${gift.number}`)}</h3><p>${escapeHtml(gift.details || "Подарок уже открыт — самое время его распаковать.")}</p><p class="gift-clue"><b>Твоя подсказка:</b> ${escapeHtml(clue)}</p></div></div>`
         : `<div class="pending-gift-content"><span class="pending-lock" aria-hidden="true">✦</span><div><strong>Подсказка ждёт своего подарка</strong><p>${escapeHtml(clue)}</p><span class="muted">Введи код, когда получишь подарок.</span></div></div>`;
       const cardClass = `selected-gift-card ${redeemed ? "is-revealed" : "is-pending"}${revealPulseNumber === gift.number ? " is-newly-opened" : ""}`;
       return `<article class="${cardClass}" data-gift-card="${gift.number}"><div class="selected-gift-meta"><span class="selected-number">${String(gift.number).padStart(2, "0")}</span><div><strong>${redeemed ? "Подарок открыт" : "Подарок выбран"}</strong><span>${formatDate(slot.slot_date)}</span></div><span class="gift-state">${redeemed ? "открыт" : "ждёт кода"}</span></div>${body}</article>`;
@@ -403,18 +420,17 @@ function showWelcomeIfNeeded() {
 }
 
 async function request(url, options = {}) {
-  const response = await fetch(url, {
-    method: options.method || "GET",
-    headers: options.body ? { "Content-Type": "application/json" } : {},
-    body: options.body ? JSON.stringify(options.body) : undefined,
-  });
-  let data = {};
   try {
-    data = await response.json();
+    const response = await fetch(url, {
+      method: options.method || "GET",
+      headers: options.body ? { "Content-Type": "application/json" } : {},
+      body: options.body ? JSON.stringify(options.body) : undefined,
+    });
+    const data = await response.json();
+    return { ok: response.ok, status: response.status, data };
   } catch {
-    /* empty response */
+    return { ok: false, status: 0, data: { error: "Не удалось связаться с сервером. Проверь подключение и попробуй ещё раз." } };
   }
-  return { ok: response.ok, data };
 }
 
 function welcomeStorageKey() {

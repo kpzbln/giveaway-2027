@@ -1,17 +1,13 @@
 {
-  "season": {
-    "year": 2026,
-    "timezone": "Europe/Moscow"
-  },
   "gifts": [
     {
       "number": 1,
       "code": "734621",
-      "title": "Zielinski \u0026 Rozen Black Vanilla",
+      "title": "Zielinski & Rozen Black Vanilla",
       "details": "духи концентрированные · 10 мл",
       "clueTitle": "Тёплая ванильная история",
       "clueText": "Немного чёрной ванили для тебя.",
-      "image": "content/01.png"
+      "image": "content/gifts/01.webp"
     },
     {
       "number": 2,
@@ -20,7 +16,7 @@
       "details": "парфюмированный мист для волос · 50 мл",
       "clueTitle": "Облако для волос",
       "clueText": "Тот самый аромат, который ты любишь.",
-      "image": "content/02.png"
+      "image": "content/gifts/02.webp"
     },
     {
       "number": 3,
@@ -29,7 +25,7 @@
       "details": "туалетная вода · 30 мл",
       "clueTitle": "Розовый сюрприз",
       "clueText": "Маленькая роза от Hello Kitty.",
-      "image": "content/03.png"
+      "image": "content/gifts/03.webp"
     },
     {
       "number": 4,
@@ -38,7 +34,7 @@
       "details": "набор масок для лица · 10 шт",
       "clueTitle": "Десять минут заботы",
       "clueText": "Десять вечеров с нони.",
-      "image": "content/4.png"
+      "image": "content/gifts/04.webp"
     },
     {
       "number": 5,
@@ -47,7 +43,7 @@
       "details": "набор масок для лица · 7 шт",
       "clueTitle": "Для лучших подруг",
       "clueText": "Семь поводов устроить вечер для себя.",
-      "image": "content/5.png"
+      "image": "content/gifts/05.webp"
     },
     {
       "number": 6,
@@ -56,7 +52,7 @@
       "details": "набор масок для лица · 5 шт",
       "clueTitle": "Скорая помощь для кожи",
       "clueText": "Глоток воды для твоих щёчек.",
-      "image": "content/6.png"
+      "image": "content/gifts/06.webp"
     },
     {
       "number": 7,
@@ -65,7 +61,7 @@
       "details": "очищающий бальзам для лица · 50 мл",
       "clueTitle": "Первый шаг чистого вечера",
       "clueText": "Баночка, в которой тает макияж.",
-      "image": "content/7.png"
+      "image": "content/gifts/07.webp"
     },
     {
       "number": 8,
@@ -74,7 +70,7 @@
       "details": "диски для снятия макияжа · 60 шт",
       "clueTitle": "Круги свежести",
       "clueText": "Мягкий штрих в конце дня.",
-      "image": "content/8.png"
+      "image": "content/gifts/08.webp"
     },
     {
       "number": 9,
@@ -83,7 +79,7 @@
       "details": "набор тонер-пэдов для лица · 80 шт",
       "clueTitle": "Зелёный помощник",
       "clueText": "Восемьдесят кружочков с центеллой.",
-      "image": "content/9.png"
+      "image": "content/gifts/09.webp"
     },
     {
       "number": 10,
@@ -92,7 +88,7 @@
       "details": "набор отшелушивающих дисков для лица · 70 шт",
       "clueTitle": "Листик для гладкости",
       "clueText": "Листочек-сердечко для тебя.",
-      "image": "content/10.png"
+      "image": "content/gifts/10.webp"
     },
     {
       "number": 11,
@@ -101,7 +97,7 @@
       "details": "щётка для имплантов и ортоконструкций · 3 шт",
       "clueTitle": "Точная забота",
       "clueText": "Три помощницы для твоей улыбки.",
-      "image": "content/11.png"
+      "image": "content/gifts/11.webp"
     },
     {
       "number": 12,
@@ -110,7 +106,7 @@
       "details": "ортодонтический набор · 3 шт",
       "clueTitle": "Морской гость для улыбки",
       "clueText": "К тебе приплыла целая стая китов.",
-      "image": "content/12.png"
+      "image": "content/gifts/12.webp"
     },
     {
       "number": 13,
@@ -119,7 +115,7 @@
       "details": "набор для гигиенического ухода",
       "clueTitle": "Тонкая работа",
       "clueText": "Пять ёршиков для игры в прятки.",
-      "image": "content/13.png"
+      "image": "content/gifts/13.webp"
     },
     {
       "number": 14,
@@ -128,7 +124,7 @@
       "details": "кукла мини L.O.L. Surprise!",
       "clueTitle": "Заботливый малыш",
       "clueText": "Кто тут раздаёт медвежьи обнимашки?",
-      "image": "content/14.png"
+      "image": "content/gifts/14.webp"
     },
     {
       "number": 15,
@@ -137,7 +133,7 @@
       "details": "кукла мини L.O.L. Surprise!",
       "clueTitle": "Клубничное настроение",
       "clueText": "Клубничная гостья с секретом.",
-      "image": "content/15.png"
+      "image": "content/gifts/15.webp"
     },
     {
       "number": 16,
@@ -146,7 +142,7 @@
       "details": "брелок Zuru FUGGLER ",
       "clueTitle": "Странный маленький спутник",
       "clueText": "Зубастик просится на ключи.",
-      "image": "content/16.png"
+      "image": "content/gifts/16.webp"
     },
     {
       "number": 17,
@@ -155,7 +151,7 @@
       "details": "кукла мини L.O.L. Surprise!",
       "clueTitle": "Сцена в миниатюре",
       "clueText": "Даша, твой билет в первый ряд!",
-      "image": "content/17.png"
+      "image": "content/gifts/17.webp"
     },
     {
       "number": 18,
@@ -164,7 +160,7 @@
       "details": "вафли с лесным орехом · 103.5 г",
       "clueTitle": "Бегемотик к чаю",
       "clueText": "Бегемотики с ореховым секретом.",
-      "image": "content/18.png"
+      "image": "content/gifts/18.webp"
     },
     {
       "number": 19,
@@ -173,7 +169,7 @@
       "details": "паста ореховая · 350 г",
       "clueTitle": "Банка счастья",
       "clueText": "Счастье можно намазать на тост.",
-      "image": "content/19.png"
+      "image": "content/gifts/19.webp"
     },
     {
       "number": 20,
@@ -182,7 +178,7 @@
       "details": "шоколад молочный · 2 шт",
       "clueTitle": "Две стороны сладкого",
       "clueText": "Какой квадратик съешь первым?",
-      "image": "content/20.png"
+      "image": "content/gifts/20.webp"
     },
     {
       "number": 21,
@@ -191,7 +187,7 @@
       "details": "вафли · 128 г",
       "clueTitle": "Хрустящая карточка",
       "clueText": "Тебе пришла хрустящая открытка.",
-      "image": "content/21.png"
+      "image": "content/gifts/21.webp"
     },
     {
       "number": 22,
@@ -200,7 +196,7 @@
       "details": "чайное ассорти · 35 г",
       "clueTitle": "Чай с пожеланием",
       "clueText": "Завари себе одно пожелание.",
-      "image": "content/22.png"
+      "image": "content/gifts/22.webp"
     },
     {
       "number": 23,
@@ -209,16 +205,16 @@
       "details": "шоколад с молочной начинкой · 300 г",
       "clueTitle": "Шоколадная линейка",
       "clueText": "Полметра шоколада. Можешь не делиться.",
-      "image": "content/23.png"
+      "image": "content/gifts/23.webp"
     },
     {
       "number": 24,
       "code": "418236",
-      "title": "M\u0026M’s и друзья",
+      "title": "M&M’s и друзья",
       "details": "набор с настольной игрой · 322 г",
       "clueTitle": "Сладкая партия",
       "clueText": "Он настоящий! Они настоящие!",
-      "image": "content/24.png"
+      "image": "content/gifts/24.webp"
     },
     {
       "number": 25,
@@ -227,7 +223,7 @@
       "details": "конфеты с молочным шоколадом и клубничным кремом · 200 г",
       "clueTitle": "Клубничное облако",
       "clueText": "Клубника со сливками посреди зимы.",
-      "image": "content/25.png"
+      "image": "content/gifts/25.webp"
     },
     {
       "number": 26,
@@ -236,7 +232,7 @@
       "details": "пироженое бисквитное · 2 шт",
       "clueTitle": "Два медвежьих вкуса",
       "clueText": "Банан или клубника? Бери обоих!",
-      "image": "content/26.png"
+      "image": "content/gifts/26.webp"
     },
     {
       "number": 27,
@@ -245,7 +241,7 @@
       "details": "конфеты с молочной начинкой · 2 шт",
       "clueTitle": "Маленькая компания",
       "clueText": "Маленькие друзья с хрустящим секретом.",
-      "image": "content/27.png"
+      "image": "content/gifts/27.webp"
     },
     {
       "number": 28,
@@ -254,7 +250,7 @@
       "details": "шоколадные конфеты трюфели · 250 г",
       "clueTitle": "Рождество в Париже",
       "clueText": "Сегодня на десерт — Париж!",
-      "image": "content/28.png"
+      "image": "content/gifts/28.webp"
     },
     {
       "number": 29,
@@ -263,16 +259,16 @@
       "details": "чайное ассорти · 180 г",
       "clueTitle": "Четыре времени года",
       "clueText": "Выбирай, какое время года заварим.",
-      "image": "content/29.png"
+      "image": "content/gifts/29.webp"
     },
     {
       "number": 30,
       "code": "236958",
-      "title": "Kinder \u0026 Co",
+      "title": "Kinder & Co",
       "details": "кондитерский набор · 174 г",
       "clueTitle": "Маленький кондитерский праздник.",
       "clueText": "Вся Kinder-компания в сборе.",
-      "image": "content/30.png"
+      "image": "content/gifts/30.webp"
     },
     {
       "number": 31,
@@ -281,14 +277,7 @@
       "details": "конфеты шоколадные ассорти · 171 г",
       "clueTitle": "Магия зимы",
       "clueText": "Пусть зима тает во рту.",
-      "image": "content/31.png"
+      "image": "content/gifts/31.webp"
     }
-  ],
-  "mainGift": {
-    "title": "Главный подарок",
-    "details": "Будет добавлен позже",
-    "clueTitle": "Самый большой сюрприз",
-    "clueText": "Он появится после полуночи и будет ждать отдельного кода.",
-    "image": null
-  }
+  ]
 }

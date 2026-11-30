@@ -9,15 +9,9 @@ document.querySelector("#admin-login-form").addEventListener("submit", async (ev
   await load();
 });
 document.querySelector("#admin-logout").addEventListener("click", async () => { await request("/api/logout", { method: "POST" }); location.reload(); });
-document.querySelector("#reset-progress").addEventListener("click", async () => {
-  if (!window.confirm("Обнулить все выборы и активации? Это удалит текущий прогресс.")) return;
-  const response = await request("/api/admin/reset-progress", { method: "POST", body: {} });
-  if (!response.ok) { window.alert(response.data.error || "Не удалось обнулить прогресс"); return; }
-  window.alert("Прогресс обнулён");
-  await load();
-});
 async function load() {
   const response = await request("/api/admin/overview");
+  if (!response.ok && response.status !== 401 && response.status !== 403 && overview) return;
   if (!response.ok) { document.body.removeAttribute("data-auth-pending"); login.hidden = false; app.hidden = true; return; }
   document.body.removeAttribute("data-auth-pending");
   login.hidden = true;
@@ -44,7 +38,14 @@ function renderInventory() {
   document.querySelector("#admin-gifts").innerHTML = overview.gifts.map((gift) => `<tr><td>${gift.number}</td><td><strong>${escapeHtml(gift.title)}</strong><small>${escapeHtml(gift.details || "")}</small></td><td>${gift.selection_id ? (gift.activated ? "Открыт пользователем" : "Выбран пользователем") : "Свободен"}</td><td>${escapeHtml(gift.code_value || "Не создан")}</td></tr>`).join("");
 }
 
-async function request(url, options = {}) { const response = await fetch(url, { method: options.method || "GET", headers: options.body ? { "Content-Type": "application/json" } : {}, body: options.body ? JSON.stringify(options.body) : undefined }); let data = {}; try { data = await response.json(); } catch {} return { ok: response.ok, data }; }
+async function request(url, options = {}) {
+  try {
+    const response = await fetch(url, { method: options.method || "GET", headers: options.body ? { "Content-Type": "application/json" } : {}, body: options.body ? JSON.stringify(options.body) : undefined });
+    return { ok: response.ok, status: response.status, data: await response.json() };
+  } catch {
+    return { ok: false, status: 0, data: { error: "Не удалось связаться с сервером. Попробуй ещё раз." } };
+  }
+}
 function escapeHtml(value) { return String(value ?? "").replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#039;" }[char])); }
 function formatDate(value) { return value ? new Date(`${value}T12:00:00`).toLocaleDateString("ru-RU", { day: "numeric", month: "long" }) : ""; }
 load();

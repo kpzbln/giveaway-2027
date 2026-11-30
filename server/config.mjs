@@ -25,8 +25,14 @@ export function readConfig(env = process.env) {
   if (!Number.isInteger(config.port) || config.port < 1 || config.port > 65535) {
     throw new Error("GIVEAWAY_PORT must be a valid port");
   }
-  if (config.isProduction && config.sessionSecret === "local-development-session-secret") {
-    throw new Error("GIVEAWAY_SESSION_SECRET must be configured in production");
+  if (config.isProduction) {
+    for (const [key, value, fallback] of [
+      ["GIVEAWAY_SESSION_SECRET", config.sessionSecret, "local-development-session-secret"],
+      ["GIVEAWAY_RECIPIENT_PASSWORD", config.recipientPassword, "recipient-dev"],
+      ["GIVEAWAY_ADMIN_PASSWORD", config.adminPassword, "admin-dev"],
+    ]) {
+      if (value === fallback || value.startsWith("replace-with-")) throw new Error(`${key} must be configured in production`);
+    }
   }
   return Object.freeze(config);
 }
@@ -61,11 +67,5 @@ export function seasonDates(config) {
   });
   return {
     slots,
-    mainOpenAt: localDateToUtc(config.seasonYear + 1, 1, 1, 0, 0, config.timezone),
   };
-}
-
-export function seasonDateKey(date, timezone) {
-  const parts = zonedParts(date, timezone);
-  return `${parts.year}-${String(parts.month).padStart(2, "0")}-${String(parts.day).padStart(2, "0")}`;
 }

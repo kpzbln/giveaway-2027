@@ -1,59 +1,93 @@
-# Giveaway
+# 2027
 
-Separate giveaway application for the December gift selection and January main gift.
+Личный декабрьский сайт: один день — один выбор из 31 подарка. До 1 декабря
+виден только отсчёт. После старта появляется письмо, затем — выбор номера
+вручную или рулеткой. Подсказка открывается после подтверждения выбора,
+а название, описание и фотография — после ввода шестизначного кода.
 
-The application is intentionally independent from the `advents` project. It will
-have its own Git repository, server process, database and deployment configuration.
+## Запуск
 
-Planned areas:
+Нужен Node.js 22.16 или новее.
 
-- `public/` — recipient-facing page;
-- `admin/` — administrator interface;
-- `content/` — tracked gift catalog, source images and non-secret metadata;
-- `public/images/` — images referenced by the catalog;
-- `server/` — API, authentication and server-side time checks;
-- `scripts/` — code generation, backups and deployment helpers;
-- `tests/` — unit and browser tests.
+```sh
+npm start
+```
 
-The server will use `Europe/Moscow` for the season schedule and keep the SQLite
-database outside the Git working tree in production.
+Страница: `http://localhost:4175/`, админка: `http://localhost:4175/admin`.
+Пароли для локальной разработки: `recipient-dev` и `admin-dev`.
+С телефона в той же сети: `http://<IP компьютера>:4175/`.
+Сервер слушает `0.0.0.0`; для доступа только с компьютера задайте
+`GIVEAWAY_HOST=127.0.0.1`.
 
-Copy `.env.example` to a server-only environment file and replace every
-placeholder before enabling the production service.
+## Сервер
 
-For local development, from this directory run `npm start` and open
-`http://localhost:4175/`. The server listens on all local network interfaces by
-default, so a phone on the same Wi-Fi can open `http://<computer-ip>:4175/`.
-Find the computer's address with `ipconfig` on Windows or `ip addr` on Linux.
-If the phone cannot connect, allow Node.js (or TCP port 4175) through the private
-network firewall. Set `GIVEAWAY_HOST=127.0.0.1` when the server must be local-only.
-The development passwords are `recipient-dev` for the recipient page and
-`admin-dev` for `/admin`; set `GIVEAWAY_*` environment variables before using the
-service outside local development. `npm run check` validates the catalog and
-JavaScript, while `npm test` exercises selection, duplicate prevention and code
-redemption.
+Настройки перечислены в [.env.example](.env.example). В рабочем окружении
+задайте `NODE_ENV=production`, собственный секрет сессии и оба пароля.
+Переменные должен передать процесс запуска, например systemd через
+`EnvironmentFile`; приложение само файл `.env` не читает.
 
-Gift codes are stored with the catalog in `content/gifts.json`. The optional
-`npm run generate:codes` command creates only the separate main-gift code in the
-ignored `data/generated-codes.txt` file. It can be entered as `123 456` or
-`123456`.
+```sh
+npm ci --omit=dev
+npm run check
+npm start
+```
 
-The admin screen can generate the main-gift code sheet, print it, and track each
-selected gift's delivery and activation separately. Statuses refresh automatically while
-the page is open. There is one manual selection flow; random selection,
-delivery batches and CSV export are intentionally not part of the application.
+Рабочую БД храните вне репозитория, например
+`GIVEAWAY_DB_PATH=/var/lib/giveaway/giveaway.sqlite`.
+На сервере не требуется сборка или обработка изображений: готовые WebP
+и иконки входят в репозиторий. Для установки PWA нужен HTTPS.
+После `git pull --ff-only` перезапустите сервис приложения.
 
-The recipient page includes today's selection and a list of gifts awaiting
-redemption. Today's card offers gift selection, then shows the clue until the
-code is redeemed, and the gift's title, description and image afterwards.
+Выборы, активации и журнал действий хранятся в SQLite. Обновление приложения
+и каталога не сбрасывает прогресс. В админке остаются выбранные подарки,
+открытые коды и два состояния: активирован / код не активирован.
+Тестового сброса, партий и промежуточных статусов передачи нет.
 
-Run `npm run backup:db` from a scheduled server task. It creates a consistent
-SQLite backup next to the configured database or in `GIVEAWAY_BACKUP_DIR`.
+Резервная копия:
 
-Fill the catalog in `content/gifts.json`. Each item needs a unique `number` from
-1 to 31, a six-digit `code`, an admin-facing `title`, a short `clueTitle`, a
-non-revealing `clueText` and an image path relative to the project root. Images
-remain in `content/` and are served through the authenticated API after
-redemption. The SQLite database stores only mutable selection, delivery and
-activation state; keep database backups private.
+```sh
+npm run backup:db
+```
 
+Команда делает согласованную копию SQLite в `backups/` рядом с БД.
+Папку можно изменить через `GIVEAWAY_BACKUP_DIR`.
+
+## Контент
+
+Единственный каталог — [content/gifts.json](content/gifts.json).
+У подарка есть номер 1–31, уникальный шестизначный код, название, описание,
+подсказка и путь к изображению. Коды остаются в JSON, в БД записывается прогресс.
+Даты открытия задаются сервером: 1–31 декабря в 00:00, `Europe/Moscow`.
+
+Готовые изображения лежат в [content/gifts/](content/gifts/).
+Они доступны через `/api/gifts/<номер>` после активации. Иконки PWA —
+в [public/icons/](public/icons/), название приложения — «2027».
+
+Чтобы заменить фотографию, положите новый PNG/JPEG в `content/`, укажите его
+путь в каталоге и выполните:
+
+```sh
+npm ci
+npm run optimize:images
+npm run check
+npm test
+```
+
+Оптимизатор создаёт WebP размером до 768×768 с сохранением прозрачности
+и пропорций, обновляет пути и удаляет заменённые исходники только после
+успешной обработки всех файлов. Повторный запуск не пережимает готовые WebP.
+Исходные изображения доступны в истории Git.
+
+HTML, стили, скрипты и фотографии проверяются браузером через ETag:
+неизменившиеся файлы не скачиваются повторно. Ответы с прогрессом не кэшируются.
+
+## Проверки
+
+```sh
+npm run check
+npm test
+```
+
+Проверяются каталог, наличие изображений, синтаксис JavaScript, выборы,
+активации, запрет повторного использования, права доступа, кэширование
+и сохранение прогресса после перезапуска.
