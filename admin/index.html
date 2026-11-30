@@ -14,8 +14,31 @@
       </section>
       <section id="admin-app" hidden>
         <header class="hero panel"><div><p class="eyebrow">Панель управления</p><h1>Подарки</h1></div><div class="admin-header-actions"><button id="admin-logout" class="button button-ghost" type="button">Выйти</button></div></header>
-        <section class="panel section-card"><div class="section-heading"><div><p class="eyebrow">Состояние</p><h2>Подарки и активации</h2></div><span id="admin-summary" class="pill"></span></div><div id="selected-gifts" class="selected-gifts"></div></section>
-        <section class="panel section-card inventory-section"><details><summary><span class="eyebrow">Справочник</span><strong>Весь каталог подарков</strong></summary><div class="admin-table-wrap"><table><thead><tr><th>№</th><th>Подарок</th><th>Состояние</th><th>Код</th></tr></thead><tbody id="admin-gifts"></tbody></table></div></details></section>
+        <details class="panel section-card admin-section">
+          <summary class="admin-section-summary"><span class="admin-section-title"><span class="eyebrow">Состояние</span><span class="admin-section-name">Подарки и активации</span></span><span id="admin-summary" class="pill"></span></summary>
+          <div class="admin-section-body">
+            <div id="selected-gifts" class="selected-gifts"></div>
+            <div class="admin-reset-progress">
+              <p class="muted">Сброс удалит все выборы и активации подарков. Каталог, коды и история посещений сохранятся.</p>
+              <button id="admin-reset-progress" class="button button-ghost" type="button">Сбросить прогресс</button>
+              <p id="admin-reset-message" role="status" hidden></p>
+            </div>
+          </div>
+        </details>
+        <details class="panel section-card admin-section">
+          <summary class="admin-section-summary"><span class="admin-section-title"><span class="eyebrow">История</span><span id="visits-title" class="admin-section-name">Посещения сайта</span></span><span id="visits-count" class="pill"></span></summary>
+          <div class="admin-section-body">
+            <p id="visits-summary" class="muted"></p>
+            <div id="visits-empty" class="empty-state">Пока посещений нет. Здесь появятся её заходы на сайт.</div>
+            <div id="visits-table" class="visits-table-wrap" hidden>
+              <table><thead><tr><th scope="col">Когда · московское время</th><th scope="col">IP-адрес</th></tr></thead><tbody id="admin-visits"></tbody></table>
+            </div>
+          </div>
+        </details>
+        <details class="panel section-card admin-section">
+          <summary class="admin-section-summary"><span class="admin-section-title"><span class="eyebrow">Справочник</span><span class="admin-section-name">Весь каталог подарков</span></span><span class="pill">31 подарок</span></summary>
+          <div class="admin-section-body admin-table-wrap"><table><thead><tr><th>№</th><th>Подарок</th><th>Состояние</th><th>Код</th></tr></thead><tbody id="admin-gifts"></tbody></table></div>
+        </details>
       </section>
     </main>
     <script type="module" src="/admin/admin.js"></script>

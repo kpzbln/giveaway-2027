@@ -9,6 +9,22 @@ document.querySelector("#admin-login-form").addEventListener("submit", async (ev
   await load();
 });
 document.querySelector("#admin-logout").addEventListener("click", async () => { await request("/api/logout", { method: "POST" }); location.reload(); });
+let resetting = false;
+document.querySelector("#admin-reset-progress").addEventListener("click", async (event) => {
+  if (resetting || !window.confirm("Удалить все выборы и активации подарков? Это действие нельзя отменить.")) return;
+  resetting = true;
+  const button = event.currentTarget;
+  const message = document.querySelector("#admin-reset-message");
+  button.disabled = true;
+  message.hidden = true;
+  const response = await request("/api/admin/reset-progress", { method: "POST", body: { confirm: true } });
+  resetting = false;
+  button.disabled = false;
+  message.className = response.ok ? "muted" : "error";
+  message.textContent = response.ok ? "Прогресс сброшен. Все подарки снова свободны." : response.data.error || "Не удалось сбросить прогресс.";
+  message.hidden = false;
+  if (response.ok) await load();
+});
 async function load() {
   const response = await request("/api/admin/overview");
   if (!response.ok && response.status !== 401 && response.status !== 403 && overview) return;
@@ -22,6 +38,22 @@ async function load() {
   document.querySelector("#admin-summary").textContent = `Выбрано ${selected} · открыто ${redeemed}`;
   renderSelected();
   renderInventory();
+  renderVisits();
+}
+
+function renderVisits() {
+  const { items, total } = overview.visits;
+  document.querySelector("#visits-count").textContent = String(total);
+  document.querySelector("#visits-empty").hidden = items.length > 0;
+  document.querySelector("#visits-table").hidden = !items.length;
+  document.querySelector("#visits-summary").textContent = items.length
+    ? `Последний заход: ${formatDateTime(items[0].visited_at)}.${total > items.length ? " Показаны последние 100 посещений." : ""}`
+    : "Записываются открытие сайта и возвращение в приложение.";
+  document.querySelector("#admin-visits").innerHTML = items.map((visit) => `<tr><td><time datetime="${escapeHtml(visit.visited_at)}">${escapeHtml(formatDateTime(visit.visited_at))}</time></td><td class="visit-ip">${escapeHtml(visit.ip)}</td></tr>`).join("");
+}
+
+function formatDateTime(value) {
+  return new Intl.DateTimeFormat("ru-RU", { timeZone: overview.season.timezone, day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit" }).format(new Date(value));
 }
 
 function renderSelected() {
@@ -30,7 +62,7 @@ function renderSelected() {
   if (!selected.length) { root.innerHTML = '<p class="empty-state">Пока никто ничего не выбрал.</p>'; return; }
   root.innerHTML = selected.map((gift) => {
     const activated = gift.activated;
-    return `<article class="selected-gift"><div class="selected-gift-top"><span class="selected-number">${String(gift.number).padStart(2, "0")}</span><div class="selected-copy"><strong>${escapeHtml(gift.title)}</strong><span>Выбран ${formatDate(gift.slot_date)}</span></div><span class="activation ${activated ? "is-active" : ""}">${activated ? "Активирован" : "Код не активирован"}</span></div><div class="selected-gift-bottom"><span class="code-value">Код: <b>${escapeHtml(gift.code_value || "не найден")}</b></span></div></article>`;
+    return `<article class="selected-gift"><div class="selected-gift-top"><span class="selected-number">${String(gift.number).padStart(2, "0")}</span><div class="selected-copy"><strong>${escapeHtml(gift.title)}</strong><span>Выбран <time datetime="${escapeHtml(gift.selected_at)}">${escapeHtml(formatDateTime(gift.selected_at))}</time> МСК</span></div><span class="activation ${activated ? "is-active" : ""}">${activated ? "Активирован" : "Код не активирован"}</span></div><div class="selected-gift-bottom"><span class="code-value">Код: <b>${escapeHtml(gift.code_value || "не найден")}</b></span></div></article>`;
   }).join("");
 }
 
@@ -47,7 +79,6 @@ async function request(url, options = {}) {
   }
 }
 function escapeHtml(value) { return String(value ?? "").replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#039;" }[char])); }
-function formatDate(value) { return value ? new Date(`${value}T12:00:00`).toLocaleDateString("ru-RU", { day: "numeric", month: "long" }) : ""; }
 load();
 window.addEventListener("focus", () => load());
 document.addEventListener("visibilitychange", () => { if (!document.hidden) load(); });

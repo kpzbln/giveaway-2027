@@ -2,6 +2,7 @@
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 .safe-area-cover { display: none; }
+.offline-notice { margin: 14px 0 0; padding: 12px 15px; border: 1px solid var(--line); border-radius: 12px; color: var(--muted); font-size: 13px; line-height: 1.5; background: var(--panel); }
 .ios-blur-fix { display: none; }
 body[data-auth-pending] #login-view, body[data-auth-pending] #admin-login { display: none !important; }
 html { min-height: 100%; overflow-x: hidden; overscroll-behavior-y: auto; background: var(--bg); }
@@ -54,6 +55,12 @@ dialog::backdrop { background: rgba(5, 8, 18, 0.76); }
 .choice-gift.is-selected { border-color: var(--accent); background: rgba(240, 184, 108, 0.14); box-shadow: rgba(240, 184, 108, 0.12) 0px 0px 0px 2px; }
 .choice-gift:disabled, .choice-gift.is-unavailable { cursor: not-allowed; opacity: 0.3; }
 .admin-table-wrap { overflow-x: auto; }
+.visits-table-wrap { max-height: 320px; overflow: auto; border: 1px solid var(--line); border-radius: 12px; }
+.visits-table-wrap th { position: sticky; top: 0; z-index: 1; background: var(--panel); }
+.visits-table-wrap td { font-variant-numeric: tabular-nums; }
+.visits-table-wrap time { white-space: nowrap; }
+.visit-ip { color: var(--accent); font: 12px ui-monospace, SFMono-Regular, Consolas, monospace; overflow-wrap: anywhere; }
+#visits-summary { margin-bottom: 12px; font-size: 13px; }
 table { width: 100%; border-collapse: collapse; font-size: 13px; }
 th, td { padding: 12px 9px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
 th { color: var(--muted); font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; }
@@ -70,11 +77,19 @@ td small { display: block; margin-top: 4px; color: var(--muted); }
 .selected-gift-bottom { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 12px 0px 0px 52px; padding-top: 10px; border-top: 1px solid rgba(91, 116, 164, 0.24); }
 .code-value { color: var(--muted); font-size: 12px; }
 .code-value b { color: var(--text); font: 700 13px ui-monospace, SFMono-Regular, Consolas, monospace; letter-spacing: 0.05em; }
-.inventory-section summary { display: flex; align-items: center; gap: 12px; cursor: pointer; list-style: none; }
-.inventory-section summary::-webkit-details-marker { display: none; }
-.inventory-section summary strong { font-size: 18px; }
-.inventory-section summary .eyebrow { margin: 0px; }
-.inventory-section details[open] summary { margin-bottom: 16px; }
+.admin-section-summary { display: grid; grid-template-columns: minmax(0, 1fr) 20px; gap: 10px 14px; cursor: pointer; list-style: none; }
+.admin-section-summary::-webkit-details-marker { display: none; }
+.admin-section-title { display: grid; gap: 6px; }
+.admin-section-title .eyebrow { margin: 0; }
+.admin-section-name { font-size: 24px; font-weight: 700; line-height: 1.2; }
+.admin-section-summary > .pill { grid-column: 1; justify-self: start; }
+.admin-section-summary::after { grid-column: 2; grid-row: 1 / span 2; align-self: center; justify-self: center; width: 9px; height: 9px; border-right: 2px solid var(--accent); border-bottom: 2px solid var(--accent); content: ""; transform: rotate(45deg); transition: transform 180ms ease; }
+.admin-section[open] > .admin-section-summary::after { transform: rotate(225deg); }
+.admin-section-summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 6px; border-radius: 3px; }
+.admin-section-body { margin-top: 18px; }
+.admin-reset-progress { margin-top: 24px; padding-top: 18px; border-top: 1px solid var(--line); }
+.admin-reset-progress button { color: var(--danger); }
+.admin-reset-progress [role="status"] { margin-top: 12px; margin-bottom: 0; }
 @media (max-width: 560px) {
 .hero > div { min-width: 0px; }
 .section-heading { flex-wrap: wrap; }

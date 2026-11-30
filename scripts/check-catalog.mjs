@@ -15,6 +15,7 @@ for (const gift of catalog.gifts) {
     if (!gift[key]) throw new Error(`Gift ${gift.number} is missing ${key}`);
   }
   const imagePath = path.resolve(root, gift.image);
+  if (!gift.image.endsWith(".webp")) throw new Error(`Gift ${gift.number} image must be optimized to WebP`);
   if (!imagePath.startsWith(`${root}${path.sep}`) || !(await exists(imagePath))) throw new Error(`Gift ${gift.number} image is missing: ${gift.image}`);
 }
 console.log(`Catalog valid: ${catalog.gifts.length} gifts and all images present.`);

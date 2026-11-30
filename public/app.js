@@ -1,4 +1,6 @@
-﻿const loginView = document.querySelector("#login-view");
+import { cacheOpenedGifts } from "./pwa.js";
+
+const loginView = document.querySelector("#login-view");
 const sealedView = document.querySelector("#sealed-view");
 const appView = document.querySelector("#app-view");
 const welcomeOverlay = document.querySelector("#welcome-overlay");
@@ -21,6 +23,7 @@ let revealPulseNumber = null;
 let showingPreseason = false;
 let renderedGiftState = null;
 let redeeming = false;
+let visitPending = true;
 
 loginForm.addEventListener("submit", async (event) => {
   event.preventDefault();
@@ -113,6 +116,7 @@ async function loadState() {
   const response = await request("/api/state");
   if (!response.ok) {
     if (response.status !== 401 && state) return;
+    visitPending = true;
     document.body.removeAttribute("data-auth-pending");
     loginView.hidden = false;
     sealedView.hidden = true;
@@ -126,6 +130,9 @@ async function loadState() {
     return;
   }
   state = response.data;
+  state.offline = response.offline;
+  if (!state.offline) recordVisit();
+  cacheOpenedGifts(state.gifts.filter((gift) => gift.redeemed && gift.image).map((gift) => gift.image));
   state.clientReceivedAt = Date.now();
   document.body.removeAttribute("data-auth-pending");
   showingPreseason = isBeforeSeasonStart();
@@ -140,6 +147,13 @@ async function loadState() {
   }
 }
 
+async function recordVisit() {
+  if (!visitPending) return;
+  visitPending = false;
+  const response = await request("/api/visit", { method: "POST" });
+  if (!response.ok) visitPending = true;
+}
+
 function renderSealed() {
   const firstOpen = Date.parse(state.slots[0]?.opens_at || "");
   document.querySelector("#sealed-countdown").textContent =
@@ -151,6 +165,8 @@ function isBeforeSeasonStart() {
 }
 
 function render() {
+  document.querySelector("#offline-notice").hidden = !state.offline;
+  document.querySelectorAll("#redeem-form input, #redeem-form button").forEach((element) => { element.disabled = state.offline; });
   const selected = state.gifts.filter((gift) => gift.selected).length;
   const redeemed = state.gifts.filter((gift) => gift.redeemed).length;
   const available = state.slots.filter(
@@ -172,6 +188,7 @@ function renderCurrentPrize() {
   const action = document.querySelector("#current-action");
   const number = document.querySelector("#current-number");
   const now = currentServerMs();
+  action.disabled = state.offline;
   const firstSlot = state.slots[0];
   const firstOpen = firstSlot ? Date.parse(firstSlot.opens_at) : now;
   const available = state.slots
@@ -273,7 +290,7 @@ function currentAvailableSlot() {
 }
 
 function openChoice(slotDate) {
-  if (choiceDialog.open || choosing) return;
+  if (choiceDialog.open || choosing || state.offline) return;
   activeSlot = slotDate;
   choiceError.hidden = true;
   selectedGiftNumber = null;
@@ -427,7 +444,7 @@ async function request(url, options = {}) {
       body: options.body ? JSON.stringify(options.body) : undefined,
     });
     const data = await response.json();
-    return { ok: response.ok, status: response.status, data };
+    return { ok: response.ok, status: response.status, offline: response.headers.get("X-Giveaway-Offline") === "1", data };
   } catch {
     return { ok: false, status: 0, data: { error: "Не удалось связаться с сервером. Проверь подключение и попробуй ещё раз." } };
   }
@@ -478,8 +495,13 @@ window.setInterval(() => {
   else if (!appView.hidden) renderCurrentPrize();
 }, 1000);
 window.addEventListener("focus", () => loadState());
+window.addEventListener("online", () => loadState());
+window.addEventListener("offline", () => loadState());
 document.addEventListener("visibilitychange", () => {
-  if (!document.hidden) loadState();
+  if (!document.hidden) {
+    visitPending = true;
+    loadState();
+  }
 });
 window.setInterval(() => {
   if (!document.hidden && !appView.hidden && !choiceDialog.open) loadState();

@@ -1,11 +1,19 @@
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { loadEnvFile } from "node:process";
 
 const serverDirectory = path.dirname(fileURLToPath(import.meta.url));
 export const projectRoot = path.resolve(serverDirectory, "..");
 export const contentRoot = path.join(projectRoot, "content");
 export const publicRoot = path.join(projectRoot, "public");
 export const adminRoot = path.join(projectRoot, "admin");
+
+// Explicit environment variables (for example from systemd) take precedence.
+try {
+  loadEnvFile(path.join(projectRoot, ".env"));
+} catch (error) {
+  if (error.code !== "ENOENT") throw error;
+}
 
 export function readConfig(env = process.env) {
   const config = {

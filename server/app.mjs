@@ -2,6 +2,7 @@ import fs from "node:fs/promises";
 import http from "node:http";
 import path from "node:path";
 import { createHash } from "node:crypto";
+import { isIP } from "node:net";
 import { contentRoot, projectRoot, adminRoot, publicRoot, readConfig } from "./config.mjs";
 import { createDatabase, readCatalog } from "./db.mjs";
 import { clearSessionCookie, normalizeCode, roleFromRequest, sessionCookie } from "./auth.mjs";
@@ -14,6 +15,9 @@ const redeemAttempts = new Map();
 export async function createApp(overrides = {}) {
   const config = { ...readConfig(), ...overrides };
   const catalog = await readCatalog();
+  for (const gift of catalog.gifts) {
+    gift.revision = createHash("sha256").update(await fs.readFile(path.resolve(projectRoot, gift.image))).digest("hex").slice(0, 16);
+  }
   const db = await createDatabase(config, catalog);
   const server = http.createServer((request, response) => handleRequest(request, response, db, config, catalog));
   return { server, db, config, catalog };
@@ -43,7 +47,7 @@ async function handleApi(request, response, url, db, config, catalog) {
     const password = role === "admin" ? config.adminPassword : config.recipientPassword;
     if (body.password !== password) return sendJson(response, 401, { error: "Неверный пароль" });
     loginAttempts.delete(request.socket.remoteAddress || "unknown");
-    writeAuditSafe(db, "login", "user", role, { ip: request.socket.remoteAddress || null });
+    writeAuditSafe(db, "login", "user", role, { ip: clientIp(request) });
     response.setHeader("Set-Cookie", sessionCookie(role, config));
     return sendJson(response, 200, { role });
   }
@@ -53,9 +57,20 @@ async function handleApi(request, response, url, db, config, catalog) {
   }
   const role = roleFromRequest(request, config);
   enforceSameOrigin(request);
+  if (url.pathname === "/api/visit" && request.method === "POST") {
+    if (role !== "recipient") return sendJson(response, 403, { error: "Недостаточно прав" });
+    const now = new Date();
+    const ip = clientIp(request);
+    // A refresh or a pair of foreground events is one visit, not several.
+    db.prepare(`INSERT INTO visits (ip, visited_at)
+      SELECT ?, ? WHERE NOT EXISTS (
+        SELECT 1 FROM visits WHERE ip = ? AND visited_at >= ?
+      )`).run(ip, now.toISOString(), ip, new Date(now.getTime() - 30_000).toISOString());
+    return sendJson(response, 200, { ok: true });
+  }
   if (url.pathname === "/api/state" && request.method === "GET") {
     if (role !== "recipient" && role !== "admin") return sendJson(response, 401, { error: "Требуется вход" });
-    return sendJson(response, 200, buildState(db, config, new Date(), role));
+    return sendJson(response, 200, buildState(db, config, catalog, new Date(), role));
   }
   if (url.pathname === "/api/select" && request.method === "POST") {
     if (role !== "recipient") return sendJson(response, 403, { error: "Недостаточно прав" });
@@ -70,6 +85,14 @@ async function handleApi(request, response, url, db, config, catalog) {
     if (role !== "admin") return sendJson(response, 403, { error: "Недостаточно прав" });
     return sendJson(response, 200, buildAdminOverview(db, config, catalog, new Date()));
   }
+  if (url.pathname === "/api/admin/reset-progress" && request.method === "POST") {
+    if (role !== "admin") return sendJson(response, 403, { error: "Недостаточно прав" });
+    const body = await readJson(request);
+    if (body.confirm !== true) throw new ClientError("Подтверди сброс прогресса");
+    const { changes } = db.prepare("DELETE FROM gift_states").run();
+    writeAuditSafe(db, "reset_progress", "user", "recipient", { selections: changes });
+    return sendJson(response, 200, { ok: true });
+  }
   if (/^\/api\/gifts\/\d+$/.test(url.pathname) && ["GET", "HEAD"].includes(request.method)) {
     if (role !== "recipient" && role !== "admin") return sendJson(response, 401, { error: "Требуется вход" });
     const number = Number(url.pathname.split("/").pop());
@@ -81,15 +104,19 @@ async function handleApi(request, response, url, db, config, catalog) {
   return sendJson(response, 404, { error: "Маршрут не найден" });
 }
 
-function buildState(db, config, now, role) {
+function buildState(db, config, catalog, now, role) {
   const gifts = db.prepare("SELECT g.*, x.selected_at, x.status FROM gifts g LEFT JOIN gift_states x ON x.gift_number = g.number ORDER BY g.number").all();
   const selections = db.prepare(`SELECT s.slot_date, s.opens_at, x.selected_at, x.status, x.redeemed_at, x.gift_number FROM slots s LEFT JOIN gift_states x ON x.slot_id = s.id ORDER BY s.slot_date`).all();
   return {
     serverNow: now.toISOString(),
     season: { year: config.seasonYear, timezone: config.timezone },
-    gifts: gifts.map((gift) => { const redeemed = gift.status === "redeemed"; return { number: gift.number, clueTitle: gift.clue_title, clueText: gift.clue_text, selected: Boolean(gift.selected_at), redeemed, title: role === "admin" || redeemed ? gift.title : undefined, details: role === "admin" || redeemed ? gift.details : undefined, image: redeemed ? `/api/gifts/${gift.number}` : undefined }; }),
+    gifts: gifts.map((gift) => { const redeemed = gift.status === "redeemed"; return { number: gift.number, clueTitle: gift.clue_title, clueText: gift.clue_text, selected: Boolean(gift.selected_at), redeemed, title: role === "admin" || redeemed ? gift.title : undefined, details: role === "admin" || redeemed ? gift.details : undefined, image: redeemed ? giftImage(catalog, gift.number) : undefined }; }),
     slots: selections.map((slot) => ({ ...slot, state: slot.status ? (slot.status === "redeemed" ? "redeemed" : "selected") : (new Date(slot.opens_at) <= now ? "available" : "locked") })),
   };
+}
+
+function giftImage(catalog, number) {
+  return `/api/gifts/${number}?v=${catalog.gifts.find((gift) => gift.number === number).revision}`;
 }
 
 function buildAdminOverview(db, config, catalog, now) {
@@ -99,7 +126,21 @@ function buildAdminOverview(db, config, catalog, now) {
     gift.code_value = codes.get(gift.number) || null;
     gift.activated = Boolean(gift.redeemed_at || gift.status === "redeemed");
   }
-  return { serverNow: now.toISOString(), season: { year: config.seasonYear, timezone: config.timezone }, gifts };
+  const visits = {
+    total: db.prepare("SELECT COUNT(*) AS count FROM visits").get().count,
+    items: db.prepare("SELECT id, ip, visited_at FROM visits ORDER BY visited_at DESC, id DESC LIMIT 100").all(),
+  };
+  return { serverNow: now.toISOString(), season: { year: config.seasonYear, timezone: config.timezone }, gifts, visits };
+}
+
+function clientIp(request) {
+  const peer = (request.socket.remoteAddress || "").replace(/^::ffff:/, "");
+  // Caddy is on the same host. Ignore forwarded headers on direct external connections.
+  if (peer === "127.0.0.1" || peer === "::1") {
+    const forwarded = request.headers["x-forwarded-for"]?.split(",").at(-1)?.trim().replace(/^::ffff:/, "");
+    if (isIP(forwarded || "")) return forwarded;
+  }
+  return isIP(peer) ? peer : "неизвестен";
 }
 
 function selectGift(db, body) {
@@ -139,7 +180,7 @@ function redeemCode(db, catalog, body) {
     if (Number(updated.changes) !== 1) throw new ClientError("Этот подарок уже открыт");
     writeAudit(db, "redeem_gift_code", "selection", selection.selection_id, { giftNumber: selection.number });
     db.exec("COMMIT");
-    return { ok: true, gift: { number: selection.number, title: selection.title, details: selection.details, image: "/api/gifts/" + selection.number } };
+    return { ok: true, gift: { number: selection.number, title: selection.title, details: selection.details, image: giftImage(catalog, selection.number) } };
   } catch (error) {
     db.exec("ROLLBACK");
     throw error;
@@ -190,7 +231,9 @@ async function serveFile(request, response, filePath, root) {
   try {
     const data = await fs.readFile(absoluteFile);
     const etag = `"${createHash("sha256").update(data).digest("hex")}"`;
-    const headers = { "Content-Type": MIME_TYPES[path.extname(absoluteFile).toLowerCase()] || "application/octet-stream", "Cache-Control": "private, no-cache", ETag: etag, "X-Content-Type-Options": "nosniff" };
+    const version = new URL(request.url, "http://localhost").searchParams.get("v");
+    const immutable = /^\/api\/gifts\//.test(request.url) && version === etag.slice(1, 17);
+    const headers = { "Content-Type": MIME_TYPES[path.extname(absoluteFile).toLowerCase()] || "application/octet-stream", "Cache-Control": immutable ? "private, max-age=31536000, immutable" : "private, no-cache", ETag: etag, "X-Content-Type-Options": "nosniff" };
     if (request.headers["if-none-match"]?.split(",").map((value) => value.trim()).includes(etag)) {
       response.writeHead(304, headers);
       return response.end();
