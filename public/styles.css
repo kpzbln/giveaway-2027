@@ -100,7 +100,6 @@ dialog { width: min(100% - 32px, 500px); padding: 0; border: 0; border-radius: 2
 .choice-gift.is-selected { animation: selected-pop 280ms ease-out; }
 .roulette { position: relative; display: grid; width: 118px; height: 118px; margin: 4px auto 10px; place-items: center; border: 1px solid rgb(240 184 108 / 60%); border-radius: 50%; background: radial-gradient(circle at 50% 42%, #304a78 0 28%, #1a294b 29% 63%, #14203a 64%); box-shadow: 0 12px 35px rgb(0 0 0 / 22%), inset 0 0 0 8px rgb(240 184 108 / 6%); }
 .roulette strong { position: relative; z-index: 2; color: var(--accent); font-size: 38px; line-height: 1; }
-.roulette small { position: absolute; bottom: 21px; z-index: 2; color: var(--muted); font-size: 9px; }
 .roulette-ring { position: absolute; inset: 8px; border: 1px dashed rgb(240 184 108 / 45%); border-radius: 50%; animation: spin-slow 12s linear infinite; }
 .roulette-ring span { position: absolute; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 10px var(--accent); }
 .roulette-ring span:nth-child(1) { top: -3px; left: calc(50% - 3px); } .roulette-ring span:nth-child(2) { top: calc(50% - 3px); right: -3px; } .roulette-ring span:nth-child(3) { bottom: -3px; left: calc(50% - 3px); } .roulette-ring span:nth-child(4) { top: calc(50% - 3px); left: -3px; }
@@ -147,7 +146,6 @@ dialog { width: min(100% - 32px, 500px); padding: 0; border: 0; border-radius: 2
 .sealed-view p:not(.eyebrow) { max-width: 350px; margin-bottom: 22px; }
 .sealed-symbol { display: grid; width: 76px; height: 76px; margin-bottom: 22px; place-items: center; border: 1px solid rgb(240 184 108 / 40%); border-radius: 25px; background: rgb(240 184 108 / 10%); color: var(--accent); font-size: 38px; box-shadow: 0 0 0 12px rgb(240 184 108 / 4%), 0 18px 50px rgb(0 0 0 / 20%); animation: sealed-float 3.2s ease-in-out infinite; }
 .sealed-view .countdown { margin-bottom: 12px; }
-.sealed-note { color: var(--muted); font-size: 11px; letter-spacing: .05em; text-transform: uppercase; }
 @keyframes sealed-in { from { opacity: 0; transform: translateY(14px) scale(.98); } to { opacity: 1; transform: translateY(0) scale(1); } }
 @keyframes sealed-float { 0%, 100% { transform: translateY(0) rotate(-2deg); } 50% { transform: translateY(-6px) rotate(2deg); } }
 @media (max-width: 560px) { .sealed-view { margin-top: 15vh; padding: 34px 20px 28px; } }
@@ -176,7 +174,6 @@ dialog { width: min(100% - 32px, 500px); padding: 0; border: 0; border-radius: 2
   #choice-dialog .muted { margin: 0; font-size: 13px; line-height: 1.25; }
   #choice-dialog .roulette { width: 78px; height: 78px; margin: 0 auto 2px; }
   #choice-dialog .roulette strong { font-size: 28px; }
-  #choice-dialog .roulette small { bottom: 12px; font-size: 8px; }
   #choice-dialog .roulette-ring { inset: 6px; }
   #choice-dialog .spin-button { min-height: 36px; margin-bottom: 4px; padding: 6px 10px; }
   #choice-dialog .field-label { font-size: 12px; }

@@ -8,7 +8,6 @@ const choiceDialog = document.querySelector("#choice-dialog");
 const giftGrid = document.querySelector("#gift-grid");
 const choiceError = document.querySelector("#choice-error");
 const rouletteNumber = document.querySelector("#roulette-number");
-const rouletteLabel = document.querySelector("#roulette-label");
 const spinChoice = document.querySelector("#spin-choice");
 let state;
 let activeSlot;
@@ -204,7 +203,7 @@ function openChoice(slotDate) {
   document.querySelector("#confirm-choice").disabled = selectedGiftNumber === null;
   choiceDialog.showModal();
   document.body.classList.add("modal-open");
-  window.setTimeout(() => { if (choiceDialog.open) spinRoulette(); }, 220);
+  spinRoulette();
 }
 
 function renderChoiceGrid(freeGifts) {
@@ -231,7 +230,6 @@ function selectGiftNumber(number) {
 
 function updateRouletteNumber() {
   rouletteNumber.textContent = selectedGiftNumber ? String(selectedGiftNumber).padStart(2, "0") : "—";
-  rouletteLabel.textContent = selectedGiftNumber ? "твой счастливый номер" : "все номера выбраны";
 }
 
 function spinRoulette() {
@@ -240,18 +238,17 @@ function spinRoulette() {
   if (!free.length) return;
   spinning = true;
   spinChoice.disabled = true;
-  rouletteLabel.textContent = "рулетка выбирает...";
+  rouletteNumber.textContent = String(free[Math.floor(Math.random() * free.length)]).padStart(2, "0");
   const started = performance.now();
   spinTimer = window.setInterval(() => {
     const candidate = free[Math.floor(Math.random() * free.length)];
     rouletteNumber.textContent = String(candidate).padStart(2, "0");
-    if (performance.now() - started >= 950) {
+    if (performance.now() - started >= 475) {
       window.clearInterval(spinTimer);
       spinTimer = null;
       selectGiftNumber(free[Math.floor(Math.random() * free.length)]);
       spinning = false;
       spinChoice.disabled = false;
-      rouletteLabel.textContent = "рулетка остановилась — решать всё равно тебе";
     }
   }, 70);
 }
