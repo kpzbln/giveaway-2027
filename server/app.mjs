@@ -6,7 +6,7 @@ import { contentRoot, adminRoot, publicRoot, readConfig, seasonDates } from "./c
 import { createDatabase, readCatalog, readSetting } from "./db.mjs";
 import { clearSessionCookie, codeHint, hashCode, normalizeCode, roleFromRequest, sessionCookie } from "./auth.mjs";
 
-const MIME_TYPES = { ".css": "text/css; charset=utf-8", ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".json": "application/json; charset=utf-8", ".png": "image/png", ".webp": "image/webp", ".jpg": "image/jpeg" };
+const MIME_TYPES = { ".css": "text/css; charset=utf-8", ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".json": "application/json; charset=utf-8", ".webmanifest": "application/manifest+json; charset=utf-8", ".png": "image/png", ".webp": "image/webp", ".jpg": "image/jpeg" };
 class ClientError extends Error { constructor(message, status = 400) { super(message); this.status = status; } }
 const loginAttempts = new Map();
 const redeemAttempts = new Map();
