@@ -4,7 +4,10 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { createApp } from "../server/app.mjs";
-import { hashCode, sessionCookie } from "../server/auth.mjs";
+import { sessionCookie } from "../server/auth.mjs";
+
+const catalog = JSON.parse(await fs.readFile(path.join(process.cwd(), "content", "gifts.json"), "utf8"));
+const giftCode = (number) => catalog.gifts.find((gift) => gift.number === number).code;
 
 test("recipient can select a unique gift and redeem its code", async () => {
   const temp = await fs.mkdtemp(path.join(os.tmpdir(), "giveaway-test-"));
@@ -27,6 +30,7 @@ test("recipient can select a unique gift and redeem its code", async () => {
     assert.equal(before.response.status, 200);
     assert.equal(before.data.gifts.length, 31);
     assert.equal(before.data.slots[0].state, "available");
+    assert.equal(db.prepare("PRAGMA table_info(gift_states)").all().find((column) => column.name === "gift_number").pk, 1);
 
     const selection = await request(`${base}/api/select`, { method: "POST", headers: { Cookie: cookie }, body: { slotDate: "2025-12-01", giftNumber: 1 } });
     assert.equal(selection.response.status, 200);
@@ -35,9 +39,7 @@ test("recipient can select a unique gift and redeem its code", async () => {
     const duplicate = await request(`${base}/api/select`, { method: "POST", headers: { Cookie: cookie }, body: { slotDate: "2025-12-02", giftNumber: 1 } });
     assert.equal(duplicate.response.status, 400);
 
-    const code = "GFT-TEST-0001";
-    const gift = db.prepare("SELECT id FROM gifts WHERE number = 1").get();
-    db.prepare("INSERT INTO codes (code_hash, code_hint, gift_id) VALUES (?, ?, ?)").run(hashCode(code, config), "0001", gift.id);
+    const code = giftCode(1);
     const redeemed = await request(`${base}/api/redeem`, { method: "POST", headers: { Cookie: cookie }, body: { code } });
     assert.equal(redeemed.response.status, 200);
     assert.equal(redeemed.data.gift.number, 1);
@@ -60,9 +62,9 @@ test("recipient can select a unique gift and redeem its code", async () => {
     assert.equal(recipientStillWorks.response.status, 200);
     const generated = await request(`${base}/api/admin/generate-codes`, { method: "POST", headers: { Cookie: adminCookie }, body: {} });
     assert.equal(generated.response.status, 200);
-    assert.equal(generated.data.codes.length, 31);
+    assert.equal(generated.data.codes.length, 1);
     assert.ok(generated.data.codes.every((item) => /^\d{6}$/.test(item.code)));
-    const selectionId = Number(db.prepare("SELECT id FROM selections WHERE gift_id = (SELECT id FROM gifts WHERE number = 2)").get().id);
+    const selectionId = Number(db.prepare("SELECT gift_number FROM gift_states WHERE gift_number = 2").get().gift_number);
     const packed = await request(`${base}/api/admin/selections/${selectionId}/status`, { method: "POST", headers: { Cookie: adminCookie }, body: { status: "packed" } });
     assert.equal(packed.response.status, 200);
     const overview = await request(`${base}/api/admin/overview`, { headers: { Cookie: adminCookie } });
@@ -72,6 +74,12 @@ test("recipient can select a unique gift and redeem its code", async () => {
     assert.equal(overview.data.gifts[0].delivery_status, "delivered");
     assert.equal(overview.data.gifts[1].activated, false);
     assert.equal(overview.data.gifts[1].mode, "manual");
+    const reset = await request(`${base}/api/admin/reset-progress`, { method: "POST", headers: { Cookie: adminCookie }, body: {} });
+    assert.equal(reset.response.status, 200);
+    const resetState = await request(`${base}/api/state`, { headers: { Cookie: cookie } });
+    assert.equal(resetState.data.gifts.some((gift) => gift.selected), false);
+    assert.equal(resetState.data.gifts.some((gift) => gift.redeemed), false);
+    assert.equal(db.prepare("SELECT COUNT(*) AS count FROM gift_states").get().count, 0);
     assert.equal(overview.data.batches, undefined);
     const removed = await request(`${base}/api/admin/batches`, { method: "POST", headers: { Cookie: adminCookie }, body: {} });
     assert.equal(removed.response.status, 404);
@@ -98,14 +106,13 @@ test("concurrent redemption can open a gift only once", async () => {
     const selected = await request(`${base}/api/select`, { method: "POST", headers, body: { slotDate: "2025-12-01", giftNumber: 1 } });
     assert.equal(selected.response.status, 200);
     const giftId = db.prepare("SELECT id FROM gifts WHERE number = 1").get().id;
-    db.prepare("INSERT INTO codes (code_hash, code_hint, code_value, gift_id) VALUES (?, ?, ?, ?)").run(hashCode("111222", config), "1222", "111222", giftId);
     const results = await Promise.all([
-      request(`${base}/api/redeem`, { method: "POST", headers, body: { code: "111222" } }),
-      request(`${base}/api/redeem`, { method: "POST", headers, body: { code: "111222" } }),
+      request(`${base}/api/redeem`, { method: "POST", headers, body: { code: giftCode(1) } }),
+      request(`${base}/api/redeem`, { method: "POST", headers, body: { code: giftCode(1) } }),
     ]);
     assert.equal(results.filter((result) => result.response.status === 200).length, 1);
     assert.equal(results.filter((result) => result.response.status === 400).length, 1);
-    assert.equal(db.prepare("SELECT status FROM selections WHERE gift_id = ?").get(giftId).status, "redeemed");
+    assert.equal(db.prepare("SELECT status FROM gift_states WHERE gift_number = ?").get(1).status, "redeemed");
   } finally {
     await new Promise((resolve) => server.close(resolve));
     db.close();
@@ -132,8 +139,7 @@ test("out-of-order gift redemption updates only its selection and reveals its da
     assert.equal(pending.image, undefined);
 
     const giftId = db.prepare("SELECT id FROM gifts WHERE number = 10").get().id;
-    db.prepare("INSERT INTO codes (code_hash, code_hint, gift_id) VALUES (?, ?, ?)").run(hashCode("456789", config), "6789", giftId);
-    const redeemed = await request(`${base}/api/redeem`, { method: "POST", headers, body: { code: "456 789" } });
+    const redeemed = await request(`${base}/api/redeem`, { method: "POST", headers, body: { code: giftCode(10) } });
     assert.equal(redeemed.response.status, 200);
     const after = await request(`${base}/api/state`, { headers });
     assert.equal(after.data.slots[0].state, "redeemed");
@@ -147,7 +153,7 @@ test("out-of-order gift redemption updates only its selection and reveals its da
     const image = await fetch(`${base}${opened.image}`, { headers });
     assert.equal(image.status, 200);
     await image.arrayBuffer();
-    const repeated = await request(`${base}/api/redeem`, { method: "POST", headers, body: { code: "456789" } });
+    const repeated = await request(`${base}/api/redeem`, { method: "POST", headers, body: { code: giftCode(10) } });
     assert.equal(repeated.response.status, 400);
   } finally {
     await new Promise((resolve) => server.close(resolve));
@@ -166,7 +172,7 @@ test("all 31 gift images load after redemption, including normalized stored path
     await locked.arrayBuffer();
     db.prepare("UPDATE gifts SET image_path = ? WHERE number = 1").run("content\\01.png");
     db.prepare("UPDATE gifts SET image_path = ? WHERE number = 2").run("/content/02.png");
-    const insert = db.prepare("INSERT INTO selections (slot_id, gift_id, selected_at, mode, status) VALUES (?, ?, ?, 'manual', 'redeemed')");
+    const insert = db.prepare("INSERT INTO gift_states (gift_number, slot_id, selected_at, mode, status) VALUES (?, ?, ?, 'manual', 'redeemed')");
     for (let day = 1; day <= 31; day++) {
       insert.run(day, day, new Date().toISOString());
       const image = await fetch(`${base}/api/gifts/${day}`, { headers });

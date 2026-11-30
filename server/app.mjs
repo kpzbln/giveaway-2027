@@ -3,8 +3,8 @@ import http from "node:http";
 import path from "node:path";
 import { randomInt } from "node:crypto";
 import { contentRoot, adminRoot, publicRoot, readConfig, seasonDates } from "./config.mjs";
-import { createDatabase, readSetting } from "./db.mjs";
-import { clearSessionCookie, codeHint, hashCode, roleFromRequest, sessionCookie } from "./auth.mjs";
+import { createDatabase, readCatalog, readSetting } from "./db.mjs";
+import { clearSessionCookie, codeHint, hashCode, normalizeCode, roleFromRequest, sessionCookie } from "./auth.mjs";
 
 const MIME_TYPES = { ".css": "text/css; charset=utf-8", ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".json": "application/json; charset=utf-8", ".png": "image/png", ".webp": "image/webp", ".jpg": "image/jpeg" };
 class ClientError extends Error { constructor(message, status = 400) { super(message); this.status = status; } }
@@ -13,15 +13,16 @@ const redeemAttempts = new Map();
 
 export async function createApp(overrides = {}) {
   const config = { ...readConfig(), ...overrides };
+  const catalog = await readCatalog();
   const db = await createDatabase(config);
-  const server = http.createServer((request, response) => handleRequest(request, response, db, config));
-  return { server, db, config };
+  const server = http.createServer((request, response) => handleRequest(request, response, db, config, catalog));
+  return { server, db, config, catalog };
 }
 
-async function handleRequest(request, response, db, config) {
+async function handleRequest(request, response, db, config, catalog) {
   const url = new URL(request.url, `http://${request.headers.host || "localhost"}`);
   try {
-    if (url.pathname.startsWith("/api/")) return await handleApi(request, response, url, db, config);
+    if (url.pathname.startsWith("/api/")) return await handleApi(request, response, url, db, config, catalog);
     if (request.method !== "GET") return sendJson(response, 405, { error: "Метод не поддерживается" });
     if (url.pathname === "/" || url.pathname === "/index.html") return serveFile(response, path.join(publicRoot, "index.html"), publicRoot);
     if (url.pathname === "/admin" || url.pathname === "/admin/") return serveFile(response, path.join(adminRoot, "index.html"), adminRoot);
@@ -34,7 +35,7 @@ async function handleRequest(request, response, db, config) {
   }
 }
 
-async function handleApi(request, response, url, db, config) {
+async function handleApi(request, response, url, db, config, catalog) {
   if (url.pathname === "/api/login" && request.method === "POST") {
     enforceRateLimit(loginAttempts, request.socket.remoteAddress || "unknown", 8, 15 * 60 * 1000, "Слишком много попыток входа");
     const body = await readJson(request);
@@ -54,7 +55,7 @@ async function handleApi(request, response, url, db, config) {
   enforceSameOrigin(request);
   if (url.pathname === "/api/state" && request.method === "GET") {
     if (role !== "recipient" && role !== "admin") return sendJson(response, 401, { error: "Требуется вход" });
-    return sendJson(response, 200, buildState(db, config, new Date(), role));
+    return sendJson(response, 200, buildState(db, config, catalog, new Date(), role));
   }
   if (url.pathname === "/api/select" && request.method === "POST") {
     if (role !== "recipient") return sendJson(response, 403, { error: "Недостаточно прав" });
@@ -63,16 +64,22 @@ async function handleApi(request, response, url, db, config) {
   if (url.pathname === "/api/redeem" && request.method === "POST") {
     if (role !== "recipient") return sendJson(response, 403, { error: "Недостаточно прав" });
     enforceRateLimit(redeemAttempts, request.socket.remoteAddress || "unknown", 12, 15 * 60 * 1000, "Слишком много попыток ввода кода");
-    return sendJson(response, 200, redeemCode(db, config, await readJson(request)));
+    return sendJson(response, 200, redeemCode(db, config, catalog, await readJson(request)));
   }
   if (url.pathname === "/api/admin/overview" && request.method === "GET") {
     if (role !== "admin") return sendJson(response, 403, { error: "Недостаточно прав" });
-    return sendJson(response, 200, buildAdminOverview(db, config, new Date()));
+    return sendJson(response, 200, buildAdminOverview(db, config, catalog, new Date()));
+  }
+  if (url.pathname === "/api/admin/reset-progress" && request.method === "POST") {
+    if (role !== "admin") return sendJson(response, 403, { error: "Недостаточно прав" });
+    await readJson(request);
+    resetProgress(db);
+    return sendJson(response, 200, { ok: true });
   }
   if (url.pathname === "/api/admin/generate-codes" && request.method === "POST") {
     if (role !== "admin") return sendJson(response, 403, { error: "Недостаточно прав" });
     await readJson(request);
-    const generated = generateCodes(db, config);
+    const generated = generateMainCode(db, config);
     writeAudit(db, "generate_codes", "codes", null, { count: generated.length });
     return sendJson(response, 200, { ok: true, codes: generated });
   }
@@ -88,30 +95,35 @@ async function handleApi(request, response, url, db, config) {
     const number = Number(url.pathname.split("/").pop());
     const gift = db.prepare("SELECT * FROM gifts WHERE number = ?").get(number);
     if (!gift) return sendJson(response, 404, { error: "Подарок не найден" });
-    if (role === "recipient" && !db.prepare("SELECT 1 FROM selections WHERE gift_id = (SELECT id FROM gifts WHERE number = ?) AND status = 'redeemed'").get(number)) return sendJson(response, 403, { error: "Подарок ещё не открыт" });
+    if (role === "recipient" && !db.prepare("SELECT 1 FROM gift_states WHERE gift_number = ? AND status = 'redeemed'").get(number)) return sendJson(response, 403, { error: "Подарок ещё не открыт" });
     const relativeImage = gift.image_path.replaceAll("\\", "/").replace(/^\/?content\//, "");
     return serveFile(response, path.resolve(contentRoot, relativeImage), contentRoot);
   }
   return sendJson(response, 404, { error: "Маршрут не найден" });
 }
 
-function buildState(db, config, now, role) {
+function buildState(db, config, catalog, now, role) {
   const gifts = db.prepare("SELECT * FROM gifts ORDER BY number").all();
-  const selections = db.prepare(`SELECT s.slot_date, s.opens_at, x.selected_at, x.status, x.delivery_status, x.redeemed_at, g.number AS gift_number FROM slots s LEFT JOIN selections x ON x.slot_id = s.id LEFT JOIN gifts g ON g.id = x.gift_id ORDER BY s.slot_date`).all();
+  const selections = db.prepare(`SELECT s.slot_date, s.opens_at, x.selected_at, x.status, x.delivery_status, x.redeemed_at, x.gift_number FROM slots s LEFT JOIN gift_states x ON x.slot_id = s.id ORDER BY s.slot_date`).all();
   const mainGift = JSON.parse(readSetting(db, "main_gift") || "null");
   const mainCode = db.prepare("SELECT redeemed_at FROM codes WHERE is_main = 1").get();
   return {
     serverNow: now.toISOString(),
     season: { year: config.seasonYear, timezone: config.timezone },
-    gifts: gifts.map((gift) => { const redeemed = Boolean(db.prepare("SELECT 1 FROM selections WHERE gift_id = ? AND status = 'redeemed'").get(gift.id)); return { number: gift.number, clueTitle: gift.clue_title, clueText: gift.clue_text, selected: Boolean(db.prepare("SELECT 1 FROM selections WHERE gift_id = ?").get(gift.id)), redeemed, title: role === "admin" || redeemed ? gift.title : undefined, details: role === "admin" || redeemed ? gift.details : undefined, image: redeemed ? `/api/gifts/${gift.number}` : undefined }; }),
+    gifts: gifts.map((gift) => { const redeemed = Boolean(db.prepare("SELECT 1 FROM gift_states WHERE gift_number = ? AND status = 'redeemed'").get(gift.number)); return { number: gift.number, clueTitle: gift.clue_title, clueText: gift.clue_text, selected: Boolean(db.prepare("SELECT 1 FROM gift_states WHERE gift_number = ?").get(gift.number)), redeemed, title: role === "admin" || redeemed ? gift.title : undefined, details: role === "admin" || redeemed ? gift.details : undefined, image: redeemed ? `/api/gifts/${gift.number}` : undefined }; }),
     slots: selections.map((slot) => ({ ...slot, state: slot.status || (new Date(slot.opens_at) <= now ? "available" : "locked") })),
     mainGift: { ...mainGift, state: mainCode?.redeemed_at ? "redeemed" : now >= seasonDates(config).mainOpenAt ? "available" : "locked", redeemedAt: mainCode?.redeemed_at || null },
   };
 }
 
-function buildAdminOverview(db, config, now) {
-  const gifts = db.prepare(`SELECT g.*, x.id AS selection_id, s.slot_date, x.selected_at, x.mode, x.status, x.delivery_status, x.redeemed_at, c.redeemed_at AS code_redeemed_at, c.code_hint, c.code_value FROM gifts g LEFT JOIN selections x ON x.gift_id = g.id LEFT JOIN slots s ON s.id = x.slot_id LEFT JOIN codes c ON c.gift_id = g.id ORDER BY g.number`).all();
-  for (const gift of gifts) gift.activated = Boolean(gift.redeemed_at || gift.code_redeemed_at || gift.status === "redeemed");
+function buildAdminOverview(db, config, catalog, now) {
+  const codes = new Map(catalog.gifts.map((gift) => [gift.number, gift.code]));
+  const gifts = db.prepare(`SELECT g.*, x.gift_number AS selection_id, s.slot_date, x.selected_at, x.mode, x.status, x.delivery_status, x.redeemed_at FROM gifts g LEFT JOIN gift_states x ON x.gift_number = g.number LEFT JOIN slots s ON s.id = x.slot_id ORDER BY g.number`).all();
+  for (const gift of gifts) {
+    gift.code_value = codes.get(gift.number) || null;
+    gift.code_hint = gift.code_value ? gift.code_value.slice(-4) : null;
+    gift.activated = Boolean(gift.redeemed_at || gift.status === "redeemed");
+  }
   return { serverNow: now.toISOString(), season: { year: config.seasonYear, timezone: config.timezone }, gifts, mainGift: JSON.parse(readSetting(db, "main_gift") || "null"), mainCode: db.prepare("SELECT code_hint, redeemed_at FROM codes WHERE is_main = 1").get() || null };
 }
 
@@ -123,11 +135,11 @@ function selectGift(db, config, body) {
     const slot = db.prepare("SELECT * FROM slots WHERE slot_date = ?").get(body.slotDate);
     if (!slot) throw new ClientError("Слот не найден");
     if (new Date(slot.opens_at) > now) throw new ClientError("Этот выбор ещё закрыт");
-    if (db.prepare("SELECT 1 FROM selections WHERE slot_id = ?").get(slot.id)) throw new ClientError("Для этого дня подарок уже выбран");
+    if (db.prepare("SELECT 1 FROM gift_states WHERE slot_id = ?").get(slot.id)) throw new ClientError("Для этого дня подарок уже выбран");
     const gift = db.prepare("SELECT * FROM gifts WHERE number = ?").get(Number(body.giftNumber));
     if (!gift) throw new ClientError("Подарок не найден");
-    if (db.prepare("SELECT 1 FROM selections WHERE gift_id = ?").get(gift.id)) throw new ClientError("Этот подарок уже выбран");
-    const result = db.prepare("INSERT INTO selections (slot_id, gift_id, selected_at, mode) VALUES (?, ?, ?, 'manual')").run(slot.id, gift.id, now.toISOString());
+    if (db.prepare("SELECT 1 FROM gift_states WHERE gift_number = ?").get(gift.number)) throw new ClientError("Этот подарок уже выбран");
+    const result = db.prepare("INSERT INTO gift_states (gift_number, slot_id, selected_at, mode) VALUES (?, ?, ?, 'manual')").run(gift.number, slot.id, now.toISOString());
     db.exec("COMMIT");
     writeAudit(db, "select_gift", "selection", result.lastInsertRowid, { slotDate: slot.slot_date, giftNumber: gift.number, mode: "manual" });
     return { ok: true, slotDate: slot.slot_date, giftNumber: gift.number, mode: "manual" };
@@ -137,45 +149,53 @@ function selectGift(db, config, body) {
   }
 }
 
-function redeemCode(db, config, body) {
+function redeemCode(db, config, catalog, body) {
   const now = new Date();
   db.exec("BEGIN IMMEDIATE");
   try {
-    const code = db.prepare("SELECT * FROM codes WHERE code_hash = ?").get(hashCode(body.code, config));
-    if (!code) throw new ClientError("Код не найден");
-    if (code.redeemed_at) throw new ClientError("Этот код уже использован");
-    if (code.is_main) {
+    const normalized = normalizeCode(body.code);
+    const mainCode = db.prepare("SELECT * FROM codes WHERE is_main = 1").get();
+    if (mainCode && hashCode(normalized, config) === mainCode.code_hash) {
+      if (mainCode.redeemed_at) throw new ClientError("Этот код уже использован");
       if (now < seasonDates(config).mainOpenAt) throw new ClientError("Главный подарок ещё закрыт");
-      const marked = db.prepare("UPDATE codes SET redeemed_at = ? WHERE id = ? AND redeemed_at IS NULL").run(now.toISOString(), code.id);
+      const marked = db.prepare("UPDATE codes SET redeemed_at = ? WHERE id = ? AND redeemed_at IS NULL").run(now.toISOString(), mainCode.id);
       if (Number(marked.changes) !== 1) throw new ClientError("Этот код уже использован");
       db.exec("COMMIT");
-      writeAudit(db, "redeem_main_code", "code", code.id, {});
+      writeAudit(db, "redeem_main_code", "code", mainCode.id, {});
       return { ok: true, mainGift: JSON.parse(readSetting(db, "main_gift") || "null") };
     }
-    const selection = db.prepare("SELECT s.id AS selection_id, s.status, g.* FROM selections s JOIN gifts g ON g.id = s.gift_id WHERE s.gift_id = ?").get(code.gift_id);
+    const gift = catalog.gifts.find((item) => normalizeCode(item.code) === normalized);
+    if (!gift) throw new ClientError("Код не найден");
+    const selection = db.prepare("SELECT s.gift_number AS selection_id, s.status, g.* FROM gift_states s JOIN gifts g ON g.number = s.gift_number WHERE g.number = ?").get(gift.number);
     if (!selection) throw new ClientError("Сначала выбери этот подарок на сайте");
-    const marked = db.prepare("UPDATE codes SET redeemed_at = ? WHERE id = ? AND redeemed_at IS NULL").run(now.toISOString(), code.id);
-    if (Number(marked.changes) !== 1) throw new ClientError("Этот код уже использован");
-    const updated = db.prepare("UPDATE selections SET status = 'redeemed', redeemed_at = ?, delivery_status = 'delivered' WHERE id = ? AND status != 'redeemed'").run(now.toISOString(), selection.selection_id);
+    if (selection.status === "redeemed") throw new ClientError("Этот подарок уже открыт");
+    const updated = db.prepare("UPDATE gift_states SET status = 'redeemed', redeemed_at = ?, delivery_status = 'delivered' WHERE gift_number = ? AND status != 'redeemed'").run(now.toISOString(), selection.selection_id);
     if (Number(updated.changes) !== 1) throw new ClientError("Этот подарок уже открыт");
     db.exec("COMMIT");
     writeAudit(db, "redeem_gift_code", "selection", selection.selection_id, { giftNumber: selection.number });
-    return { ok: true, gift: { number: selection.number, title: selection.title, details: selection.details, image: `/api/gifts/${selection.number}` } };
+    return { ok: true, gift: { number: selection.number, title: selection.title, details: selection.details, image: "/api/gifts/" + selection.number } };
   } catch (error) {
     db.exec("ROLLBACK");
     throw error;
   }
 }
 
-function generateCodes(db, config) {
+function resetProgress(db) {
+  db.exec("BEGIN IMMEDIATE");
+  try {
+    db.exec("DELETE FROM gift_states");
+    db.exec("UPDATE codes SET redeemed_at = NULL WHERE is_main = 1");
+    db.exec("DELETE FROM audit_log");
+    db.exec("COMMIT");
+  } catch (error) {
+    db.exec("ROLLBACK");
+    throw error;
+  }
+}
+
+function generateMainCode(db, config) {
   const generated = [];
   const insert = db.prepare("INSERT INTO codes (code_hash, code_hint, code_value, gift_id, is_main) VALUES (?, ?, ?, ?, ?)");
-  for (const gift of db.prepare("SELECT id, number FROM gifts ORDER BY number").all()) {
-    if (db.prepare("SELECT 1 FROM codes WHERE gift_id = ?").get(gift.id)) continue;
-    const code = makeCode(db, config);
-    insert.run(hashCode(code, config), codeHint(code), code, gift.id, 0);
-    generated.push({ type: "gift", number: gift.number, code });
-  }
   if (!db.prepare("SELECT 1 FROM codes WHERE is_main = 1").get()) {
     const code = makeCode(db, config);
     insert.run(hashCode(code, config), codeHint(code), code, null, 1);
@@ -193,9 +213,9 @@ function makeCode(db, config) {
 
 function updateDeliveryStatus(db, selectionId, status) {
   if (!["pending", "packed", "delivered"].includes(status)) throw new ClientError("Некорректный статус передачи");
-  const selection = db.prepare("SELECT id FROM selections WHERE id = ?").get(selectionId);
+  const selection = db.prepare("SELECT gift_number FROM gift_states WHERE gift_number = ?").get(selectionId);
   if (!selection) throw new ClientError("Выбор не найден");
-  db.prepare("UPDATE selections SET delivery_status = ? WHERE id = ?").run(status, selectionId);
+  db.prepare("UPDATE gift_states SET delivery_status = ? WHERE gift_number = ?").run(status, selectionId);
   return { selectionId, status };
 }
 

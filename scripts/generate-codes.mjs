@@ -7,25 +7,18 @@ import { codeHint, hashCode } from "../server/auth.mjs";
 
 const config = readConfig();
 const db = await createDatabase(config);
-const output = [];
-
-for (const gift of db.prepare("SELECT id, number FROM gifts ORDER BY number").all()) {
-  if (db.prepare("SELECT 1 FROM codes WHERE gift_id = ?").get(gift.id)) continue;
-  const code = makeCode();
-  db.prepare("INSERT INTO codes (code_hash, code_hint, code_value, gift_id) VALUES (?, ?, ?, ?)").run(hashCode(code, config), codeHint(code), code, gift.id);
-  output.push(`Подарок ${gift.number}\t${code}`);
-}
-if (!db.prepare("SELECT 1 FROM codes WHERE is_main = 1").get()) {
+const existing = db.prepare("SELECT 1 FROM codes WHERE is_main = 1").get();
+if (existing) {
+  console.log("Main-gift code already exists");
+} else {
   const code = makeCode();
   db.prepare("INSERT INTO codes (code_hash, code_hint, code_value, is_main) VALUES (?, ?, ?, 1)").run(hashCode(code, config), codeHint(code), code);
-  output.push(`Главный подарок\t${code}`);
-}
-if (output.length) {
   const outputPath = path.join(projectRoot, "data", "generated-codes.txt");
   await fs.mkdir(path.dirname(outputPath), { recursive: true });
-  await fs.appendFile(outputPath, `${output.join("\n")}\n`, "utf8");
+  await fs.appendFile(outputPath, `Главный подарок\t${code}\n`, "utf8");
+  console.log("Generated main-gift code in data/generated-codes.txt");
 }
-console.log(output.length ? `Generated ${output.length} new codes in data/generated-codes.txt` : "All codes already exist");
+
 db.close();
 
 function makeCode() {

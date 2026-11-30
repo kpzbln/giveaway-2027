@@ -10,6 +10,7 @@ export const adminRoot = path.join(projectRoot, "admin");
 export function readConfig(env = process.env) {
   const config = {
     port: Number(env.GIVEAWAY_PORT || 4175),
+    host: env.GIVEAWAY_HOST || "0.0.0.0",
     seasonYear: Number(env.GIVEAWAY_SEASON_YEAR || 2026),
     timezone: env.GIVEAWAY_TIMEZONE || "Europe/Moscow",
     dbPath: env.GIVEAWAY_DB_PATH || path.join(projectRoot, "data", "giveaway.sqlite"),

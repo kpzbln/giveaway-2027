@@ -22,18 +22,24 @@ Copy `.env.example` to a server-only environment file and replace every
 placeholder before enabling the production service.
 
 For local development, from this directory run `npm start` and open
-`http://127.0.0.1:4175/`. The development passwords are `recipient-dev` for the
-recipient page and `admin-dev` for `/admin`; set `GIVEAWAY_*` environment variables
-before using the service outside local development. `npm run check` validates the
-catalog and JavaScript, while `npm test` exercises selection, duplicate prevention
-and code redemption.
+`http://localhost:4175/`. The server listens on all local network interfaces by
+default, so a phone on the same Wi-Fi can open `http://<computer-ip>:4175/`.
+Find the computer's address with `ipconfig` on Windows or `ip addr` on Linux.
+If the phone cannot connect, allow Node.js (or TCP port 4175) through the private
+network firewall. Set `GIVEAWAY_HOST=127.0.0.1` when the server must be local-only.
+The development passwords are `recipient-dev` for the recipient page and
+`admin-dev` for `/admin`; set `GIVEAWAY_*` environment variables before using the
+service outside local development. `npm run check` validates the catalog and
+JavaScript, while `npm test` exercises selection, duplicate prevention and code
+redemption.
 
-`npm run generate:codes` creates missing six-digit gift and main-gift codes in the
-ignored `data/generated-codes.txt` file. They are entered as `123 456` or
-`123456`; keep the generated file private and never commit it.
+Gift codes are stored with the catalog in `content/gifts.json`. The optional
+`npm run generate:codes` command creates only the separate main-gift code in the
+ignored `data/generated-codes.txt` file. It can be entered as `123 456` or
+`123456`.
 
-The admin screen can generate a code sheet, print it, and track each selected
-gift's delivery and activation separately. Statuses refresh automatically while
+The admin screen can generate the main-gift code sheet, print it, and track each
+selected gift's delivery and activation separately. Statuses refresh automatically while
 the page is open. There is one manual selection flow; random selection,
 delivery batches and CSV export are intentionally not part of the application.
 
@@ -45,10 +51,9 @@ Run `npm run backup:db` from a scheduled server task. It creates a consistent
 SQLite backup next to the configured database or in `GIVEAWAY_BACKUP_DIR`.
 
 Fill the catalog in `content/gifts.json`. Each item needs a unique `number` from
-1 to 31, an admin-facing `title`, a short `clueTitle`, a non-revealing `clueText`
-and an image path relative to the project root. Images remain in `content/`
-and are served through the authenticated API after redemption. Do not put
-redemption codes or passwords in this file. Codes are generated separately;
-the private database stores their hashes for validation and their values for
-viewing in the admin screen. Keep database backups private as well.
+1 to 31, a six-digit `code`, an admin-facing `title`, a short `clueTitle`, a
+non-revealing `clueText` and an image path relative to the project root. Images
+remain in `content/` and are served through the authenticated API after
+redemption. The SQLite database stores only mutable selection, delivery and
+activation state; keep database backups private.
 

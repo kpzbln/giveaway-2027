@@ -1,18 +1,20 @@
-<!doctype html>
+﻿<!doctype html>
 <html lang="ru">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content="#18223d" />
-    <title>Тридцать один сюрприз</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+    <meta name="theme-color" content="#182545" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black" />
+    <title>Скоро</title>
     <link rel="stylesheet" href="/styles.css" />
   </head>
-  <body>
+  <body data-auth-pending>
     <main class="shell">
       <section id="login-view" class="panel login-panel">
-        <p class="eyebrow">Приватный giveaway</p>
-        <h1>Тридцать один сюрприз</h1>
-        <p class="muted">Каждый день появляется новый выбор. Настоящий подарок откроется по коду.</p>
+        <p class="eyebrow">Личное</p>
+        <h1>Скоро</h1>
+        <p class="muted">Эта страница пока закрыта. Возвращайся позже.</p>
         <form id="login-form" class="stack">
           <label>Пароль <input id="login-password" type="password" autocomplete="current-password" required /></label>
           <button class="button button-primary" type="submit">Войти</button>
@@ -20,83 +22,94 @@
         </form>
       </section>
 
+      <section id="sealed-view" class="sealed-view panel" hidden>
+        <div class="sealed-symbol" aria-hidden="true">✦</div>
+        <p class="eyebrow">Личное послание</p>
+        <h1>Пока закрыто</h1>
+        <p class="muted">Здесь пока ничего не происходит. Но совсем скоро произойдёт.</p>
+        <div id="sealed-countdown" class="countdown" aria-live="off"></div>
+        <span class="sealed-note">Откроется само в назначенный момент</span>
+      </section>
+
+      <section id="welcome-overlay" class="welcome-overlay" hidden aria-label="Приветственное письмо">
+        <div class="welcome-letter">
+          <div class="letter-spark" aria-hidden="true">✦</div>
+          <p class="eyebrow">Письмо для тебя</p>
+          <h1>Привет, Дашуль</h1>
+          <div class="letter-body">
+            <p>Я приготовил для тебя маленький декабрьский секрет.</p>
+            <p>Каждый день здесь будет открываться новый приз — ты сможешь выбрать его сама или довериться рулетке.</p>
+            <p>А потом при встрече я буду передавать их тебе. Пусть этот месяц будет тёплым, весёлым и немного волшебным.</p>
+            <p class="letter-signature">Люблю тебя</p>
+          </div>
+          <button id="welcome-enter" class="button button-primary letter-button" type="button">Открыть сюрпризы</button>
+        </div>
+      </section>
+
       <section id="app-view" hidden>
         <header class="hero panel">
-          <div>
+          <div class="hero-copy">
             <p class="eyebrow">Декабрьский подарок</p>
-            <h1>Выбирай свой сюрприз</h1>
-            <p id="next-countdown" class="hero-countdown"></p>
+            <h1>Тридцать один сюрприз</h1>
+            <p>Один день — один выбор. Посмотри, что приготовил этот декабрь.</p>
           </div>
           <button id="logout-button" class="button button-ghost" type="button">Выйти</button>
         </header>
 
-        <section class="stats">
+        <section class="stats" aria-label="Статистика подарков">
           <div class="stat panel"><strong id="selected-count">0</strong><span>выбрано</span></div>
           <div class="stat panel"><strong id="redeemed-count">0</strong><span>открыто</span></div>
-          <div class="stat panel"><strong id="available-count">0</strong><span>доступно сейчас</span></div>
+          <div class="stat panel"><strong id="available-count">0</strong><span>доступно</span></div>
         </section>
 
-        <section class="panel section-card today-section" id="today-section">
-          <div class="section-heading"><div><p class="eyebrow">Сегодня</p><h2 id="today-title">Сегодняшний подарок</h2></div><span id="today-state" class="pill"></span></div>
-          <h3 id="today-gift-name" hidden></h3>
-          <p id="today-text" class="muted"></p>
-          <div id="today-image-wrap" class="gift-dialog-image-wrap" hidden><img id="today-image" alt="" /></div>
-          <button id="today-open" class="button button-primary" type="button" hidden>Открыть информацию</button>
+        <section id="current-prize" class="current-prize panel" aria-live="polite">
+          <div class="current-glow" aria-hidden="true"></div>
+          <div class="current-prize-content">
+            <p id="current-eyebrow" class="eyebrow">Следующий сюрприз</p>
+            <h2 id="current-title">Скоро начнём</h2>
+            <p id="current-text" class="muted"></p>
+            <div id="current-countdown" class="countdown" hidden></div>
+            <button id="current-action" class="button button-primary" type="button" hidden></button>
+          </div>
+          <div id="current-number" class="current-number" aria-hidden="true">01</div>
         </section>
 
-        <section class="panel section-card" id="pending-section">
-          <div class="section-heading"><div><p class="eyebrow">Твой выбор</p><h2>Ожидают получения</h2></div><span id="pending-count" class="pill"></span></div>
-          <p id="pending-empty" class="muted">Здесь появятся выбранные подарки, для которых ты ещё не ввела код.</p>
-          <div id="pending-gifts" class="pending-gifts"></div>
+        <section class="panel section-card gifts-section">
+          <div class="section-heading">
+            <div><p class="eyebrow">Твои сюрпризы</p><h2>Выбранные подарки</h2></div>
+            <span id="gifts-caption" class="pill"></span>
+          </div>
+          <div class="redeem-strip">
+            <div>
+              <strong>Подарок уже у тебя?</strong>
+              <span>Введи код с бумажки, чтобы открыть его здесь.</span>
+            </div>
+            <form id="redeem-form" class="redeem-form">
+              <input id="redeem-code" aria-label="Шестизначный код подарка" placeholder="Например, 197043" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required />
+              <button class="button button-primary" type="submit">Открыть</button>
+            </form>
+            <p id="redeem-message" class="message" role="status" hidden></p>
+          </div>
+          <div id="selected-gifts" class="selected-gifts"></div>
         </section>
 
-        <section class="panel section-card">
-          <div class="section-heading"><div><p class="eyebrow">Когда подарок уже у тебя</p><h2>Введи код</h2></div></div>
-          <form id="redeem-form" class="redeem-form">
-            <input id="redeem-code" aria-label="Шестизначный код подарка" placeholder="Например, 197 043" inputmode="numeric" autocomplete="one-time-code" required />
-            <button class="button button-primary" type="submit">Открыть</button>
-          </form>
-          <p id="redeem-message" class="message" role="status" hidden></p>
-        </section>
-
-        <section class="panel section-card">
-          <div class="section-heading"><div><p class="eyebrow">Каждый день</p><h2>Доступные выборы</h2></div><span id="season-label" class="pill"></span></div>
-          <div id="slots" class="slots"></div>
-        </section>
-
-        <section class="panel section-card main-gift-card">
-          <div class="section-heading"><div><p class="eyebrow">1 января</p><h2>Главный подарок</h2></div><span id="main-state" class="pill"></span></div>
-          <p id="main-text" class="muted"></p>
-          <button id="main-open" class="button button-primary" type="button" hidden>Посмотреть главный подарок</button>
-        </section>
-
-        <section class="panel section-card" id="history-section" hidden>
-          <div class="section-heading"><div><p class="eyebrow">Твоя коллекция</p><h2>Открытые подарки</h2></div><span id="history-count" class="pill"></span></div>
-          <div id="opened-history" class="opened-history"></div>
-        </section>
       </section>
     </main>
-
-    <dialog id="gift-dialog" aria-labelledby="gift-dialog-title" aria-describedby="gift-dialog-description">
-      <article class="dialog-card gift-dialog-card">
-        <button id="gift-dialog-close" class="dialog-close" type="button" aria-label="Закрыть">×</button>
-        <p id="gift-dialog-eyebrow" class="eyebrow">Подарок</p>
-        <h2 id="gift-dialog-title"></h2>
-        <p id="gift-dialog-description" class="muted"></p>
-        <div id="gift-dialog-image-wrap" class="gift-dialog-image-wrap" hidden><img id="gift-dialog-image" alt="" /></div>
-        <button id="gift-dialog-close-action" class="button button-primary" type="button">Закрыть</button>
-      </article>
-    </dialog>
 
     <dialog id="choice-dialog">
       <form method="dialog" class="dialog-card" id="choice-form">
         <button class="dialog-close" value="cancel" aria-label="Закрыть">×</button>
-        <p class="eyebrow">Выбор подарка</p>
-        <h2 id="choice-title">Выбери один номер</h2>
-        <p class="muted">Выбери номер по подсказке. Сам подарок останется тайной до кода.</p>
-        <div><span class="field-label">Номер подарка</span><div id="gift-grid" class="choice-grid" aria-label="Свободные номера подарков"></div></div>
-        <p id="choice-clue" class="clue"></p>
-        <div class="dialog-actions"><button id="confirm-choice" class="button button-primary" value="default">Забронировать</button></div>
+        <p class="eyebrow">Твой ход</p>
+        <h2 id="choice-title">Выбери подарок</h2>
+        <p class="muted">Крути рулетку или выбери свободный номер.</p>
+        <div class="roulette" aria-live="polite">
+          <div class="roulette-ring" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
+          <strong id="roulette-number">01</strong>
+          <small id="roulette-label">твой счастливый номер</small>
+        </div>
+        <button id="spin-choice" class="button button-ghost spin-button" type="button"><span aria-hidden="true">✦</span> Крутнуть рулетку</button>
+        <div><span class="field-label">Или выбери номер сама</span><div id="gift-grid" class="choice-grid" aria-label="Свободные номера подарков"></div></div>
+        <div class="dialog-actions"><button id="confirm-choice" class="button button-primary" value="default">Забрать этот номер</button></div>
         <p id="choice-error" class="error" role="alert" hidden></p>
       </form>
     </dialog>

@@ -1,22 +1,22 @@
-const loginView = document.querySelector("#login-view");
+﻿const loginView = document.querySelector("#login-view");
+const sealedView = document.querySelector("#sealed-view");
 const appView = document.querySelector("#app-view");
+const welcomeOverlay = document.querySelector("#welcome-overlay");
 const loginForm = document.querySelector("#login-form");
 const loginError = document.querySelector("#login-error");
 const choiceDialog = document.querySelector("#choice-dialog");
 const giftGrid = document.querySelector("#gift-grid");
-const choiceClue = document.querySelector("#choice-clue");
 const choiceError = document.querySelector("#choice-error");
-const giftDialog = document.querySelector("#gift-dialog");
-const giftDialogClose = document.querySelector("#gift-dialog-close");
-const giftDialogCloseAction = document.querySelector("#gift-dialog-close-action");
-const giftDialogEyebrow = document.querySelector("#gift-dialog-eyebrow");
-const giftDialogTitle = document.querySelector("#gift-dialog-title");
-const giftDialogDescription = document.querySelector("#gift-dialog-description");
-const giftDialogImageWrap = document.querySelector("#gift-dialog-image-wrap");
-const giftDialogImage = document.querySelector("#gift-dialog-image");
+const rouletteNumber = document.querySelector("#roulette-number");
+const rouletteLabel = document.querySelector("#roulette-label");
+const spinChoice = document.querySelector("#spin-choice");
 let state;
 let activeSlot;
 let selectedGiftNumber = null;
+let spinning = false;
+let spinTimer = null;
+let revealPulseNumber = null;
+let showingPreseason = false;
 
 loginForm.addEventListener("submit", async (event) => {
   event.preventDefault();
@@ -26,33 +26,79 @@ loginForm.addEventListener("submit", async (event) => {
   await loadState();
 });
 document.querySelector("#logout-button").addEventListener("click", async () => { await request("/api/logout", { method: "POST" }); location.reload(); });
+document.querySelector("#welcome-enter").addEventListener("click", () => {
+  const key = welcomeStorageKey();
+  if (key) { try { localStorage.setItem(key, "closed"); } catch { /* storage may be unavailable */ } }
+  welcomeOverlay.hidden = true;
+  document.body.classList.remove("intro-open");
+  appView.hidden = false;
+  render();
+});
+document.querySelector("#redeem-code").addEventListener("input", (event) => { event.target.value = event.target.value.replace(/\D/g, "").slice(0, 6); });
 document.querySelector("#redeem-form").addEventListener("submit", async (event) => {
   event.preventDefault();
   const message = document.querySelector("#redeem-message");
   const response = await request("/api/redeem", { method: "POST", body: { code: document.querySelector("#redeem-code").value } });
-  message.textContent = response.ok ? "Подарок открыт." : (response.data.error || "Не удалось открыть код");
-  message.className = `message ${response.ok ? "success" : "error"}`;
-  message.hidden = false;
-  if (response.ok) {
-    document.querySelector("#redeem-code").value = "";
-    openGiftDialog(response.data.gift || response.data.mainGift, "revealed");
-    await loadState();
+  if (!response.ok) {
+    message.textContent = response.data.error || "Не удалось открыть код";
+    message.className = "message error";
+    message.hidden = false;
+    return;
   }
+  message.hidden = true;
+  document.querySelector("#redeem-code").value = "";
+  revealPulseNumber = response.data.gift?.number || null;
+  await loadState();
+});
+document.querySelector("#current-action").addEventListener("click", () => {
+  const slot = currentAvailableSlot();
+  if (slot) openChoice(slot.slot_date);
 });
 document.querySelector("#confirm-choice").addEventListener("click", async (event) => {
   event.preventDefault();
-  if (!activeSlot) return;
-  await choose("/api/select", { slotDate: activeSlot, giftNumber: selectedGiftNumber });
+  if (!activeSlot || selectedGiftNumber === null) return;
+  await choose({ slotDate: activeSlot, giftNumber: selectedGiftNumber });
+});
+spinChoice.addEventListener("click", spinRoulette);
+choiceDialog.addEventListener("close", () => {
+  if (spinTimer) window.clearInterval(spinTimer);
+  spinTimer = null;
+  spinning = false;
+  spinChoice.disabled = false;
+  document.body.classList.remove("modal-open");
 });
 
 async function loadState() {
   const response = await request("/api/state");
-  if (!response.ok) { loginView.hidden = false; appView.hidden = true; return; }
+  if (!response.ok) {
+    document.body.removeAttribute("data-auth-pending");
+    loginView.hidden = false;
+    sealedView.hidden = true;
+    appView.hidden = true;
+    return;
+  }
   state = response.data;
   state.clientReceivedAt = Date.now();
+  document.body.removeAttribute("data-auth-pending");
+  showingPreseason = isBeforeSeasonStart();
+  document.title = showingPreseason ? "Скоро" : "Тридцать один сюрприз";
   loginView.hidden = true;
-  appView.hidden = false;
-  render();
+  sealedView.hidden = !showingPreseason;
+  appView.hidden = showingPreseason;
+  if (showingPreseason) renderSealed();
+  else {
+    render();
+    showWelcomeIfNeeded();
+  }
+}
+
+function renderSealed() {
+  const firstOpen = Date.parse(state.slots[0]?.opens_at || "");
+  document.querySelector("#sealed-countdown").textContent = `Откроется через ${formatCountdown(Math.max(0, firstOpen - currentServerMs()))}`;
+}
+
+function isBeforeSeasonStart() {
+  return currentServerMs() < Date.parse(state?.slots[0]?.opens_at || "");
 }
 
 function render() {
@@ -62,142 +108,170 @@ function render() {
   document.querySelector("#selected-count").textContent = selected;
   document.querySelector("#redeemed-count").textContent = redeemed;
   document.querySelector("#available-count").textContent = available;
-  document.querySelector("#season-label").textContent = `${state.season.year} год`;
-  renderCountdown();
-  document.querySelector("#slots").innerHTML = state.slots.map(slotMarkup).join("");
-  document.querySelectorAll("[data-select-slot]").forEach((button) => button.addEventListener("click", () => openChoice(button.dataset.selectSlot)));
-  document.querySelectorAll("[data-open-slot]").forEach((button) => button.addEventListener("click", () => openSlot(button.dataset.openSlot)));
-  const main = state.mainGift;
-  document.querySelector("#main-state").textContent = main.state === "redeemed" ? "Открыт" : main.state === "available" ? "Код можно ввести" : "Закрыт до 1 января";
-  document.querySelector("#main-text").textContent = main.state === "locked" ? "Главный сюрприз ждёт отдельного кода после полуночи." : main.state === "available" ? "Введи код из главного подарка выше." : "Главный подарок уже открыт.";
-  const opened = state.gifts.filter((gift) => gift.redeemed);
-  document.querySelector("#history-section").hidden = !opened.length;
-  document.querySelector("#history-count").textContent = `${opened.length} из 31`;
-  document.querySelector("#opened-history").innerHTML = opened.map((gift) => `<button type="button" class="history-item" data-history-gift="${gift.number}"><span class="history-number">${String(gift.number).padStart(2, "0")}</span><span><strong>${escapeHtml(gift.title || `Подарок №${gift.number}`)}</strong><span>${escapeHtml(gift.details || gift.clueTitle)}</span></span></button>`).join("");
-  document.querySelectorAll("[data-history-gift]").forEach((button) => button.addEventListener("click", () => openGiftDialog(state.gifts.find((gift) => gift.number === Number(button.dataset.historyGift)), "revealed")));
-  const mainOpen = document.querySelector("#main-open");
-  mainOpen.hidden = main.state !== "redeemed";
-  mainOpen.onclick = () => openGiftDialog(main, "revealed");
-  renderPending();
-  renderToday();
+  renderCurrentPrize();
+  renderSelectedGifts();
 }
 
-function renderCountdown() {
-  const target = state.slots.find((slot) => slot.state === "locked");
-  const element = document.querySelector("#next-countdown");
-  if (!target) { element.textContent = "Все декабрьские выборы уже доступны или завершены"; return; }
-  const currentServerMs = Date.parse(state.serverNow) + (Date.now() - state.clientReceivedAt);
-  const remaining = Math.max(0, new Date(target.opens_at).getTime() - currentServerMs);
-  const hours = Math.floor(remaining / 3_600_000);
-  const minutes = Math.floor((remaining % 3_600_000) / 60_000);
-  const seconds = Math.floor((remaining % 60_000) / 1_000);
-  element.textContent = `Следующий выбор через ${String(hours).padStart(2, "0")} ч ${String(minutes).padStart(2, "0")} мин ${String(seconds).padStart(2, "0")} сек`;
-}
+function renderCurrentPrize() {
+  if (!state) return;
+  const title = document.querySelector("#current-title");
+  const text = document.querySelector("#current-text");
+  const eyebrow = document.querySelector("#current-eyebrow");
+  const countdown = document.querySelector("#current-countdown");
+  const action = document.querySelector("#current-action");
+  const number = document.querySelector("#current-number");
+  const now = currentServerMs();
+  const firstSlot = state.slots[0];
+  const firstOpen = firstSlot ? Date.parse(firstSlot.opens_at) : now;
+  const available = state.slots.filter((slot) => slot.state === "available").sort((a, b) => a.slot_date.localeCompare(b.slot_date));
+  const locked = state.slots.filter((slot) => slot.state === "locked").sort((a, b) => a.slot_date.localeCompare(b.slot_date));
+  action.hidden = true;
+  countdown.hidden = true;
+  action.textContent = "Выбрать подарок";
+  number.hidden = false;
 
-function slotMarkup(slot) {
-  const date = formatDate(slot.slot_date);
-  const day = String(Number(slot.slot_date.slice(-2))).padStart(2, "0");
-  if (slot.state === "locked") return `<article class="slot locked"><span class="slot-number">${day}</span><div class="slot-copy"><strong>${date}</strong><span>Откроется в 00:00</span></div><span class="slot-icon">✦</span></article>`;
-  if (slot.state === "available") return `<article class="slot available"><span class="slot-number">${day}</span><div class="slot-copy"><strong>${date}</strong><span>Можно выбрать один подарок</span></div><button class="button button-primary" data-select-slot="${slot.slot_date}">Выбрать</button></article>`;
-  const status = slot.state === "redeemed" ? `Подарок №${slot.gift_number} открыт` : `Выбран подарок №${slot.gift_number}`;
-  return `<button class="slot selected slot-button" type="button" data-open-slot="${slot.slot_date}"><span class="slot-number">${day}</span><div class="slot-copy"><strong>${date}</strong><span>${status}</span></div><span class="slot-check">✓</span></button>`;
-}
-
-function renderPending() {
-  const pending = state.gifts.filter((gift) => gift.selected && !gift.redeemed);
-  document.querySelector("#pending-empty").hidden = pending.length > 0;
-  document.querySelector("#pending-count").textContent = `${pending.length}`;
-  document.querySelector("#pending-gifts").innerHTML = pending.map((gift) => {
-    const slot = state.slots.find((item) => item.gift_number === gift.number);
-    return `<button class="pending-gift" type="button" data-pending-gift="${gift.number}"><span class="pending-number">${String(gift.number).padStart(2, "0")}</span><span><strong>${escapeHtml(gift.clueTitle)}</strong><small>${slot ? formatDate(slot.slot_date) : ""} · подарок №${gift.number} · ожидает кода</small></span><span>›</span></button>`;
-  }).join("");
-  document.querySelectorAll("[data-pending-gift]").forEach((button) => button.addEventListener("click", () => openGiftDialog(state.gifts.find((gift) => gift.number === Number(button.dataset.pendingGift)), "pending")));
-}
-
-function renderToday() {
-  const parts = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: state.season.timezone, year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(new Date(state.serverNow)).map((part) => [part.type, part.value]));
-  const todayKey = `${parts.year}-${parts.month}-${parts.day}`;
-  const today = state.slots.find((slot) => slot.slot_date === todayKey);
-  const title = document.querySelector("#today-title");
-  const text = document.querySelector("#today-text");
-  const action = document.querySelector("#today-open");
-  const name = document.querySelector("#today-gift-name");
-  const imageWrap = document.querySelector("#today-image-wrap");
-  const image = document.querySelector("#today-image");
-  name.hidden = true;
-  imageWrap.hidden = true;
-  image.removeAttribute("src");
-  image.alt = "";
-  action.onclick = null;
-  if (!today) { title.textContent = "Сегодняшний подарок"; text.textContent = "Сегодня нет слота текущего сезона."; document.querySelector("#today-state").textContent = "Вне сезона"; action.hidden = true; return; }
-  const gift = today.gift_number ? state.gifts.find((item) => item.number === today.gift_number) : null;
-  document.querySelector("#today-state").textContent = today.state === "redeemed" ? "Получен" : today.state === "selected" ? "Выбран" : today.state === "available" ? "Можно выбрать" : "Закрыт";
-  title.textContent = `Подарок за ${formatDate(today.slot_date)}`;
-  if (gift) {
-    const received = today.state === "redeemed";
-    name.hidden = false;
-    name.textContent = received ? gift.title : gift.clueTitle;
-    text.textContent = received ? gift.details : gift.clueText;
-    if (received && gift.image) {
-      imageWrap.hidden = false;
-      image.src = gift.image;
-      image.alt = gift.title;
-    }
+  if (now < firstOpen) {
+    eyebrow.textContent = "До старта осталось";
+    title.textContent = "Подарки уже упакованы";
+    text.textContent = "Первый номер откроется 1 декабря в полночь. До встречи у ёлки.";
+    countdown.hidden = false;
+    countdown.textContent = formatCountdown(firstOpen - now);
+    number.hidden = true;
+    return;
+  }
+  if (available.length) {
+    const slot = available[0];
+    eyebrow.textContent = available.length > 1 ? "Самый ранний свободный выбор" : "Сегодняшний выбор";
+    title.textContent = `Подарок №${dayFromSlot(slot)}`;
+    text.textContent = available.length > 1 ? `Он ждёт тебя с ${formatDate(slot.slot_date)}. Осталось доступных выборов: ${available.length}.` : `Он ждёт тебя до конца дня ${formatDate(slot.slot_date)}.`;
     action.hidden = false;
-    action.textContent = received ? "Посмотреть подарок" : "Посмотреть выбор";
-    action.onclick = () => openGiftDialog(gift, received ? "revealed" : "pending");
-  } else {
-    text.textContent = today.state === "available" ? "Выбери один подарок на сегодня." : "Сегодняшний выбор откроется в 00:00.";
-    action.hidden = today.state !== "available";
-    action.textContent = "Выбрать сегодняшний подарок";
-    action.onclick = () => openChoice(today.slot_date);
+    number.textContent = String(dayFromSlot(slot)).padStart(2, "0");
+    return;
+  }
+  if (locked.length) {
+    const slot = locked[0];
+    eyebrow.textContent = "Следующий сюрприз";
+    title.textContent = `Подарок №${dayFromSlot(slot)}`;
+    text.textContent = `Новый выбор появится ${formatDate(slot.slot_date)} в 00:00.`;
+    countdown.hidden = false;
+    countdown.textContent = formatCountdown(Math.max(0, Date.parse(slot.opens_at) - now));
+    number.textContent = String(dayFromSlot(slot)).padStart(2, "0");
+    return;
+  }
+  eyebrow.textContent = "Декабрь завершён";
+  title.textContent = "Все сюрпризы уже нашли тебя";
+  text.textContent = "Здесь больше нечего выбирать — остаётся только наслаждаться декабрьскими подарками.";
+  number.textContent = "✦";
+}
+
+function renderSelectedGifts() {
+  const selectedSlots = state.slots.filter((slot) => slot.state === "selected" || slot.state === "redeemed").sort((a, b) => b.slot_date.localeCompare(a.slot_date));
+  const root = document.querySelector("#selected-gifts");
+  document.querySelector("#gifts-caption").textContent = selectedSlots.length ? `${selectedSlots.length} из 31` : "Пока пусто";
+  if (!selectedSlots.length) {
+    root.innerHTML = '<div class="empty-state"><span class="empty-spark" aria-hidden="true">✦</span><strong>Твои выбранные подарки появятся здесь</strong><p>Каждый день выбирай номер, а когда подарок окажется у тебя — открывай его кодом.</p></div>';
+    return;
+  }
+  root.innerHTML = selectedSlots.map((slot) => {
+    const gift = state.gifts.find((item) => item.number === slot.gift_number);
+    if (!gift) return "";
+    const redeemed = slot.state === "redeemed";
+    const clue = `${gift.clueTitle}. ${gift.clueText}`;
+    const body = redeemed
+      ? `<div class="revealed-gift-content"><div class="revealed-gift-image"><img src="${escapeHtml(gift.image || "")}" alt="${escapeHtml(gift.title || `Подарок №${gift.number}`)}" /></div><div><h3>${escapeHtml(gift.title || `Подарок №${gift.number}`)}</h3><p>${escapeHtml(gift.details || "Подарок уже открыт — самое время его распаковать.")}</p><p class="gift-clue"><b>Твоя подсказка:</b> ${escapeHtml(clue)}</p></div></div>`
+      : `<div class="pending-gift-content"><span class="pending-lock" aria-hidden="true">✦</span><div><strong>Подсказка ждёт своего подарка</strong><p>${escapeHtml(clue)}</p><span class="muted">Введи код, когда получишь подарок.</span></div></div>`;
+    const cardClass = `selected-gift-card ${redeemed ? "is-revealed" : "is-pending"}${revealPulseNumber === gift.number ? " is-newly-opened" : ""}`;
+    return `<article class="${cardClass}" data-gift-card="${gift.number}"><div class="selected-gift-meta"><span class="selected-number">${String(gift.number).padStart(2, "0")}</span><div><strong>${redeemed ? "Подарок открыт" : "Подарок выбран"}</strong><span>${formatDate(slot.slot_date)}</span></div><span class="gift-state">${redeemed ? "открыт" : "ждёт кода"}</span></div>${body}</article>`;
+  }).join("");
+  if (revealPulseNumber) {
+    const card = root.querySelector(`[data-gift-card="${revealPulseNumber}"]`);
+    if (card) window.setTimeout(() => card.classList.remove("is-newly-opened"), 1800);
+    revealPulseNumber = null;
   }
 }
 
-function openSlot(slotDate) {
-  const slot = state.slots.find((item) => item.slot_date === slotDate);
-  const gift = state.gifts.find((item) => item.number === slot?.gift_number);
-  if (gift) openGiftDialog(gift, slot.state === "redeemed" ? "revealed" : "pending");
-}
-
-function openGiftDialog(gift, mode) {
-  if (!gift) return;
-  const revealed = mode === "revealed" || gift.redeemed;
-  giftDialogEyebrow.textContent = revealed ? "Подарок открыт" : "Подарок выбран";
-  giftDialogTitle.textContent = revealed ? (gift.title || `Подарок №${gift.number}`) : `Подарок №${gift.number}`;
-  giftDialogDescription.textContent = revealed ? (gift.details || "Подарок уже открыт.") : `${gift.clueTitle}. ${gift.clueText}`;
-  giftDialogImageWrap.hidden = !revealed || !gift.image;
-  giftDialogImage.removeAttribute("src");
-  giftDialogImage.alt = "";
-  if (revealed && gift.image) { giftDialogImage.src = gift.image; giftDialogImage.alt = gift.title || `Подарок №${gift.number}`; }
-  giftDialog.showModal();
+function currentAvailableSlot() {
+  return state?.slots.filter((slot) => slot.state === "available").sort((a, b) => a.slot_date.localeCompare(b.slot_date))[0];
 }
 
 function openChoice(slotDate) {
   activeSlot = slotDate;
   choiceError.hidden = true;
-  const availableGifts = state.gifts.filter((gift) => !gift.selected);
-  selectedGiftNumber = availableGifts[0]?.number ?? null;
-  giftGrid.innerHTML = availableGifts.map((gift) => `<button type="button" class="choice-gift ${gift.number === selectedGiftNumber ? "is-selected" : ""}" data-gift-number="${gift.number}"><strong>${String(gift.number).padStart(2, "0")}</strong><span>${escapeHtml(gift.clueTitle)}</span></button>`).join("");
-  giftGrid.querySelectorAll("[data-gift-number]").forEach((button) => button.addEventListener("click", () => { selectedGiftNumber = Number(button.dataset.giftNumber); giftGrid.querySelectorAll(".choice-gift").forEach((item) => item.classList.toggle("is-selected", item === button)); updateClue(); }));
-  updateClue();
+  const freeGifts = state.gifts.filter((gift) => !gift.selected);
+  selectedGiftNumber = freeGifts[0]?.number ?? null;
+  renderChoiceGrid(freeGifts);
+  document.querySelector("#choice-title").textContent = `Выбор за ${formatDate(slotDate)}`;
+  document.querySelector("#confirm-choice").disabled = selectedGiftNumber === null;
   choiceDialog.showModal();
+  document.body.classList.add("modal-open");
+  window.setTimeout(() => { if (choiceDialog.open) spinRoulette(); }, 220);
 }
 
-function updateClue() {
-  const gift = state.gifts.find((item) => item.number === selectedGiftNumber);
-  choiceClue.textContent = gift ? `${gift.clueTitle}. ${gift.clueText}` : "";
+function renderChoiceGrid(freeGifts) {
+  giftGrid.innerHTML = state.gifts.map((gift) => {
+    const unavailable = gift.selected;
+    const selected = gift.number === selectedGiftNumber;
+    const classes = ["choice-gift", selected ? "is-selected" : "", unavailable ? "is-unavailable" : ""].filter(Boolean).join(" ");
+    return `<button type="button" class="${classes}" data-gift-number="${gift.number}"${unavailable ? " disabled" : ""}><strong>${String(gift.number).padStart(2, "0")}</strong>${unavailable ? "<small>занят</small>" : ""}</button>`;
+  }).join("");
+  giftGrid.querySelectorAll("[data-gift-number]").forEach((button) => button.addEventListener("click", () => {
+    if (button.disabled || spinning) return;
+    selectGiftNumber(Number(button.dataset.giftNumber));
+  }));
+  updateRouletteNumber();
 }
 
-async function choose(url, body) {
-  const response = await request(url, { method: "POST", body });
+function selectGiftNumber(number) {
+  if (state.gifts.find((gift) => gift.number === number)?.selected) return;
+  selectedGiftNumber = number;
+  giftGrid.querySelectorAll(".choice-gift").forEach((item) => item.classList.toggle("is-selected", Number(item.dataset.giftNumber) === number));
+  updateRouletteNumber();
+  document.querySelector("#confirm-choice").disabled = false;
+}
+
+function updateRouletteNumber() {
+  rouletteNumber.textContent = selectedGiftNumber ? String(selectedGiftNumber).padStart(2, "0") : "—";
+  rouletteLabel.textContent = selectedGiftNumber ? "твой счастливый номер" : "все номера выбраны";
+}
+
+function spinRoulette() {
+  if (spinning) return;
+  const free = state.gifts.filter((gift) => !gift.selected).map((gift) => gift.number);
+  if (!free.length) return;
+  spinning = true;
+  spinChoice.disabled = true;
+  rouletteLabel.textContent = "рулетка выбирает...";
+  const started = performance.now();
+  spinTimer = window.setInterval(() => {
+    const candidate = free[Math.floor(Math.random() * free.length)];
+    rouletteNumber.textContent = String(candidate).padStart(2, "0");
+    if (performance.now() - started >= 950) {
+      window.clearInterval(spinTimer);
+      spinTimer = null;
+      selectGiftNumber(free[Math.floor(Math.random() * free.length)]);
+      spinning = false;
+      spinChoice.disabled = false;
+      rouletteLabel.textContent = "рулетка остановилась — решать всё равно тебе";
+    }
+  }, 70);
+}
+
+async function choose(body) {
+  const response = await request("/api/select", { method: "POST", body });
   if (!response.ok) { choiceError.textContent = response.data.error || "Не удалось сохранить выбор"; choiceError.hidden = false; return; }
   choiceDialog.close();
   await loadState();
 }
 
-giftDialogClose.addEventListener("click", () => giftDialog.close());
-giftDialogCloseAction.addEventListener("click", () => giftDialog.close());
+function showWelcomeIfNeeded() {
+  if (!state || currentServerMs() < Date.parse(state.slots[0]?.opens_at || "")) return;
+  const key = welcomeStorageKey();
+  if (!key) { welcomeOverlay.hidden = true; return; }
+  try { if (localStorage.getItem(key)) { welcomeOverlay.hidden = true; return; } } catch { /* storage may be unavailable */ }
+  appView.hidden = true;
+  welcomeOverlay.hidden = false;
+  document.body.classList.add("intro-open");
+}
 
 async function request(url, options = {}) {
   const response = await fetch(url, { method: options.method || "GET", headers: options.body ? { "Content-Type": "application/json" } : {}, body: options.body ? JSON.stringify(options.body) : undefined });
@@ -206,14 +280,27 @@ async function request(url, options = {}) {
   return { ok: response.ok, data };
 }
 
-function formatDate(value) {
-  if (/^\d{4}-\d{2}-\d{2}$/.test(String(value))) return new Intl.DateTimeFormat("ru-RU", { day: "numeric", month: "long" }).format(new Date(`${value}T12:00:00`));
-  return new Intl.DateTimeFormat("ru-RU", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }).format(new Date(value));
+function welcomeStorageKey() { return state ? `giveaway-welcome-${state.season.year}` : null; }
+function currentServerMs() { return Date.parse(state.serverNow) + (Date.now() - state.clientReceivedAt); }
+function dayFromSlot(slot) { return Number(slot.slot_date.slice(-2)); }
+function formatCountdown(milliseconds) {
+  const total = Math.max(0, Math.floor(milliseconds / 1000));
+  const days = Math.floor(total / 86400);
+  const hours = Math.floor((total % 86400) / 3600);
+  const minutes = Math.floor((total % 3600) / 60);
+  const seconds = total % 60;
+  return `${days ? `${days} д ` : ""}${String(hours).padStart(2, "0")} ч ${String(minutes).padStart(2, "0")} мин ${String(seconds).padStart(2, "0")} сек`;
 }
+function formatDate(value) { return new Intl.DateTimeFormat("ru-RU", { day: "numeric", month: "long" }).format(new Date(`${value}T12:00:00`)); }
 function escapeHtml(value) { return String(value ?? "").replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#039;" }[char])); }
 
 loadState();
-window.setInterval(() => { if (state) renderCountdown(); }, 1000);
+window.setInterval(() => {
+  if (!state) return;
+  if (showingPreseason && isBeforeSeasonStart()) renderSealed();
+  else if (showingPreseason) loadState();
+  else if (!appView.hidden) renderCurrentPrize();
+}, 1000);
 window.addEventListener("focus", () => loadState());
 document.addEventListener("visibilitychange", () => { if (!document.hidden) loadState(); });
-window.setInterval(() => { if (!document.hidden && !appView.hidden && !choiceDialog.open && !giftDialog.open) loadState(); }, 15000);
+window.setInterval(() => { if (!document.hidden && !appView.hidden && !choiceDialog.open) loadState(); }, 15000);

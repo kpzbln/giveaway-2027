@@ -6,250 +6,281 @@
     "gifts":  [
                   {
                       "number":  1,
+                      "code": "734621",
                       "title":  "Zielinski \u0026 Rozen Black Vanilla",
                       "details":  "парфюм · 10 мл",
                       "clueTitle":  "Тёплая ванильная история",
-                      "clueText":  "Один маленький флакон может заметно изменить настроение.",
+                      "clueText": "Немного чёрной ванили для тебя",
                       "image":  "content/01.png"
                   },
                   {
                       "number":  2,
+                      "code": "258493",
                       "title":  "The Act Virgin",
                       "details":  "парфюмированная дымка для волос",
                       "clueTitle":  "Облако для волос",
-                      "clueText":  "Лёгкий аромат, который остаётся после тебя невидимым шлейфом.",
+                      "clueText": "Тот самый аромат, который ты любишь",
                       "image":  "content/02.png"
                   },
                   {
                       "number":  3,
+                      "code": "916374",
                       "title":  "Hello Kitty Little Rose for You",
                       "details":  "туалетная вода",
                       "clueTitle":  "Розовый сюрприз",
-                      "clueText":  "Нежный аромат с маленькой знакомой героиней внутри истории.",
+                      "clueText": "Маленькая роза от Hello Kitty",
                       "image":  "content/03.png"
                   },
                   {
                       "number":  4,
+                      "code": "483752",
                       "title":  "Celimax The Real Noni Energy Ampoule Mask",
                       "details":  "набор масок · 10 шт.",
                       "clueTitle":  "Десять минут заботы",
-                      "clueText":  "Набор, который устроит коже маленький домашний SPA-день.",
+                      "clueText": "Десять вечеров с нони",
                       "image":  "content/4.png"
                   },
                   {
                       "number":  5,
+                      "code": "627185",
                       "title":  "DARLING* The Bestie Set",
                       "details":  "набор масок · 7 шт.",
                       "clueTitle":  "Для лучших подруг",
-                      "clueText":  "Несколько масок для уютного вечера и приятного ритуала.",
+                      "clueText": "Семь поводов устроить вечер для себя",
                       "image":  "content/5.png"
                   },
                   {
                       "number":  6,
+                      "code": "351968",
                       "title":  "DARLING* Thirst Aid Kit",
                       "details":  "набор масок · 5 шт.",
                       "clueTitle":  "Скорая помощь для кожи",
-                      "clueText":  "Когда коже срочно хочется заботы, влаги и немного отдыха.",
+                      "clueText": "Глоток воды для твоих щёчек",
                       "image":  "content/6.png"
                   },
                   {
                       "number":  7,
+                      "code": "864237",
                       "title":  "Round Lab 1025 Dokdo Cleansing Balm",
                       "details":  "очищающий бальзам",
                       "clueTitle":  "Первый шаг чистого вечера",
-                      "clueText":  "Таящийся бальзам, который помогает смыть с лица весь день.",
+                      "clueText": "Баночка, в которой тает макияж",
                       "image":  "content/7.png"
                   },
                   {
                       "number":  8,
+                      "code": "592846",
                       "title":  "Celimax Ji Woo Gae One Step Mild Cleansing Pad",
                       "details":  "60 дисков",
                       "clueTitle":  "Круги свежести",
-                      "clueText":  "Мягкий уход в готовом формате: открыл, провёл, почувствовал свежесть.",
+                      "clueText": "Мягкий штрих в конце дня",
                       "image":  "content/8.png"
                   },
                   {
                       "number":  9,
+                      "code": "178653",
                       "title":  "Celimax Ji Woo Gae Cica BHA Blemish Toner Pad Set",
                       "details":  "80 дисков",
                       "clueTitle":  "Зелёный помощник",
-                      "clueText":  "Диски для спокойного ухода и чистого ощущения после долгого дня.",
+                      "clueText": "Восемьдесят кружочков с центеллой",
                       "image":  "content/9.png"
                   },
                   {
                       "number":  10,
+                      "code": "945312",
                       "title":  "Celimax Ji Woo Gae Heartleaf BHA Peeling Pad",
                       "details":  "60 дисков",
                       "clueTitle":  "Листик для гладкости",
-                      "clueText":  "Маленькие диски с большим планом на более гладкую кожу.",
+                      "clueText": "Листочек-сердечко для тебя",
                       "image":  "content/10.png"
                   },
                   {
                       "number":  11,
+                      "code": "316795",
                       "title":  "CURAPROX CS708",
                       "details":  "щётки для имплантов и ортоконструкций · 3 шт.",
                       "clueTitle":  "Точная забота",
-                      "clueText":  "Три маленьких помощника для особенно аккуратного ухода.",
+                      "clueText": "Три помощницы для твоей улыбки",
                       "image":  "content/11.png"
                   },
                   {
                       "number":  12,
+                      "code": "682459",
                       "title":  "CURAPROX «Серый кит»",
                       "details":  "3 одинаковых набора щёток",
                       "clueTitle":  "Морской гость для улыбки",
-                      "clueText":  "Большая морская история, превращённая в полезный набор для улыбки.",
+                      "clueText": "К тебе приплыла целая стая китов",
                       "image":  "content/12.png"
                   },
                   {
                       "number":  13,
+                      "code": "457831",
                       "title":  "CURAPROX CPS 06–011",
                       "details":  "5 ёршиков, держатели UHS409 и UHS470 · 1 набор",
                       "clueTitle":  "Тонкая работа",
-                      "clueText":  "Набор, который умеет добираться туда, куда обычная щётка не достаёт.",
+                      "clueText": "Пять ёршиков для игры в прятки",
                       "image":  "content/13.png"
                   },
                   {
                       "number":  14,
+                      "code": "893526",
                       "title":  "L.O.L. Surprise! Loves Care Bears Tots",
                       "details":  null,
                       "clueTitle":  "Заботливый малыш",
-                      "clueText":  "Маленький сюрприз из мира игрушечных друзей и добрых характеров.",
+                      "clueText": "Кто тут раздаёт медвежьи обнимашки?",
                       "image":  "content/14.png"
                   },
                   {
                       "number":  15,
+                      "code": "264917",
                       "title":  "L.O.L. Surprise! Loves Strawberry Shortcake",
                       "details":  null,
                       "clueTitle":  "Клубничное настроение",
-                      "clueText":  "Сладкая героиня уже совсем близко — и у неё особенный аромат истории.",
+                      "clueText": "Клубничная гостья с секретом",
                       "image":  "content/15.png"
                   },
                   {
                       "number":  16,
+                      "code": "719384",
                       "title":  "ZURU FUGGLER",
                       "details":  "брелок «Фаг-фуд» · в ассортименте",
                       "clueTitle":  "Странный маленький спутник",
-                      "clueText":  "Необычная мордашка, которую можно взять с собой куда угодно.",
+                      "clueText": "Зубастик просится на ключи",
                       "image":  "content/16.png"
                   },
                   {
                       "number":  17,
+                      "code": "536278",
                       "title":  "L.O.L. Surprise! Headliners",
                       "details":  "музыкальный фестиваль",
                       "clueTitle":  "Сцена в миниатюре",
-                      "clueText":  "Маленькая музыкальная вечеринка, которую можно держать в руках.",
+                      "clueText": "Даша, твой билет в первый ряд!",
                       "image":  "content/17.png"
                   },
                   {
                       "number":  18,
+                      "code": "981463",
                       "title":  "Kinder Happy Hippo",
                       "details":  "вафли с лесным орехом · 103,5 г",
                       "clueTitle":  "Бегемотик к чаю",
-                      "clueText":  "Хрустящий молочный перекус для короткой и очень сладкой паузы.",
+                      "clueText": "Бегемотики с ореховым секретом",
                       "image":  "content/18.png"
                   },
                   {
                       "number":  19,
+                      "code": "342857",
                       "title":  "Nutella",
                       "details":  "ореховая паста с какао · 350 г",
                       "clueTitle":  "Банка счастья",
-                      "clueText":  "Орехово-шоколадный повод для тоста, ложки и хорошего настроения.",
+                      "clueText": "Счастье можно намазать на тост",
                       "image":  "content/19.png"
                   },
                   {
                       "number":  20,
+                      "code": "675924",
                       "title":  "Ritter Sport Duo",
                       "details":  "особый и ягодный · по 218 г",
                       "clueTitle":  "Две стороны сладкого",
-                      "clueText":  "Шоколадный дуэт, в котором каждый найдёт свою любимую половину.",
+                      "clueText": "Какой квадратик съешь первым?",
                       "image":  "content/20.png"
                   },
                   {
                       "number":  21,
+                      "code": "829615",
                       "title":  "Kinder Cards",
                       "details":  "вафли · 128 г",
                       "clueTitle":  "Хрустящая карточка",
-                      "clueText":  "Небольшой сладкий перекус, который удобно взять с собой.",
+                      "clueText": "Тебе пришла хрустящая открытка",
                       "image":  "content/21.png"
                   },
                   {
                       "number":  22,
+                      "code": "194782",
                       "title":  "Ahmad Tea «Пожелания»",
                       "details":  "чайное ассорти · 35 г",
                       "clueTitle":  "Чай с пожеланием",
-                      "clueText":  "Ассорти, чтобы выбрать вкус под настроение и заварить маленький уютный вечер.",
+                      "clueText": "Завари себе одно пожелание",
                       "image":  "content/22.png"
                   },
                   {
                       "number":  23,
+                      "code": "763549",
                       "title":  "Kinder Chocolate ½ метра",
                       "details":  "шоколад с молочной начинкой · 300 г",
                       "clueTitle":  "Шоколадная линейка",
-                      "clueText":  "Сладкий подарок, который заметно длиннее обычной шоколадки.",
+                      "clueText": "Полметра шоколада. Можешь не делиться",
                       "image":  "content/23.png"
                   },
                   {
                       "number":  24,
+                      "code": "418236",
                       "title":  "M\u0026M’s и друзья",
                       "details":  "набор с настольной игрой · 322 г",
                       "clueTitle":  "Сладкая партия",
-                      "clueText":  "Здесь можно и сыграть, и найти что-то яркое для сладкого настроения.",
+                      "clueText": "Он настоящий! Они настоящие!",
                       "image":  "content/24.png"
                   },
                   {
                       "number":  25,
+                      "code": "952781",
                       "title":  "Lindt Lindor",
                       "details":  "клубника со сливками · 200 г",
                       "clueTitle":  "Клубничное облако",
-                      "clueText":  "Шоколадная оболочка скрывает внутри мягкую и нежную начинку.",
+                      "clueText": "Клубника со сливками посреди зимы",
                       "image":  "content/25.png"
                   },
                   {
                       "number":  26,
+                      "code": "387614",
                       "title":  "Медвежонок Барни",
                       "details":  "банан-йогурт и клубника · по 150 г",
                       "clueTitle":  "Два медвежьих вкуса",
-                      "clueText":  "Кто-то пушистый заглянул на сладкий перекус сразу с двумя вариантами.",
+                      "clueText": "Банан или клубника? Бери обоих!",
                       "image":  "content/26.png"
                   },
                   {
                       "number":  27,
+                      "code": "641893",
                       "title":  "Kinder Mini Friends",
                       "details":  "молочная начинка и печенье · по 122 г",
                       "clueTitle":  "Маленькая компания",
-                      "clueText":  "Молочный перекус с печеньем для дружной сладкой паузы.",
+                      "clueText": "Маленькие друзья с хрустящим секретом",
                       "image":  "content/27.png"
                   },
                   {
                       "number":  28,
+                      "code": "875342",
                       "title":  "Ameri French Truffles",
                       "details":  "«Рождество в Париже» · 250 г",
                       "clueTitle":  "Рождество в Париже",
-                      "clueText":  "Французское настроение в коробке — для красивого зимнего вечера.",
+                      "clueText": "Сегодня на десерт — Париж",
                       "image":  "content/28.png"
                   },
                   {
                       "number":  29,
+                      "code": "529176",
                       "title":  "Ahmad Tea Four Seasons",
                       "details":  "чайное ассорти, 15 вкусов · 180 г",
                       "clueTitle":  "Четыре времени года",
-                      "clueText":  "Много вкусов и один чайный ритуал, который можно менять каждый день.",
+                      "clueText": "Выбирай, какое время года заварим",
                       "image":  "content/29.png"
                   },
                   {
                       "number":  30,
+                      "code": "236958",
                       "title":  "Kinder \u0026 Co",
                       "details":  "кондитерский набор · 174 г",
                       "clueTitle":  "Маленький кондитерский праздник",
-                      "clueText":  "Сладкая компания для вечера, когда хочется попробовать понемногу всего.",
+                      "clueText": "Вся Kinder-компания в сборе",
                       "image":  "content/30.png"
                   },
                   {
                       "number":  31,
+                      "code": "798425",
                       "title":  "Pergale Magic of Winter",
                       "details":  "молочное шоколадное ассорти · 171 г",
                       "clueTitle":  "Магия зимы",
-                      "clueText":  "Праздничный шоколадный финал с настроением снежного вечера.",
+                      "clueText": "Пусть зима тает во рту",
                       "image":  "content/31.png"
                   }
               ],

@@ -6,15 +6,15 @@
     <title>Giveaway — админка</title>
     <link rel="stylesheet" href="/styles.css" />
   </head>
-  <body>
+  <body data-auth-pending>
     <main class="shell">
       <section id="admin-login" class="panel login-panel">
         <p class="eyebrow">Giveaway · admin</p><h1>Администратор</h1>
         <form id="admin-login-form" class="stack"><label>Пароль <input id="admin-password" type="password" required /></label><button class="button button-primary">Войти</button><p id="admin-error" class="error" hidden></p></form>
       </section>
       <section id="admin-app" hidden>
-        <header class="hero panel"><div><p class="eyebrow">Панель управления</p><h1>Подарки</h1></div><button id="admin-logout" class="button button-ghost">Выйти</button></header>
-        <section class="panel section-card"><div class="section-heading"><div><p class="eyebrow">Состояние</p><h2>Выбранные подарки</h2></div><span id="admin-summary" class="pill"></span></div><div class="admin-toolbar"><button id="generate-codes" class="button button-primary" type="button">Создать коды</button><button id="print-codes" class="button button-ghost" type="button" hidden>Печать кодов</button></div><p id="admin-message" class="message" hidden></p><pre id="code-sheet" class="code-sheet" hidden></pre><div id="selected-gifts" class="selected-gifts"></div></section>
+        <header class="hero panel"><div><p class="eyebrow">Панель управления</p><h1>Подарки</h1></div><div class="admin-header-actions"><button id="reset-progress" class="button button-ghost" type="button">Обнулить прогресс</button><button id="admin-logout" class="button button-ghost" type="button">Выйти</button></div></header>
+        <section class="panel section-card"><div class="section-heading"><div><p class="eyebrow">Состояние</p><h2>Подарки и активации</h2></div><span id="admin-summary" class="pill"></span></div><div id="selected-gifts" class="selected-gifts"></div></section>
         <section class="panel section-card inventory-section"><details><summary><span class="eyebrow">Справочник</span><strong>Весь каталог подарков</strong></summary><div class="admin-table-wrap"><table><thead><tr><th>№</th><th>Подарок</th><th>Состояние</th><th>Код</th></tr></thead><tbody id="admin-gifts"></tbody></table></div></details></section>
       </section>
     </main>
