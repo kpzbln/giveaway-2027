@@ -87,6 +87,19 @@ async function handleApi(request, response, url, db, config) {
     writeAudit(db, "create_batch", "delivery_batch", batch.id, batch);
     return sendJson(response, 200, { ok: true, batch });
   }
+  const batchMatch = url.pathname.match(/^\/api\/admin\/batches\/(\d+)$/);
+  if (batchMatch && request.method === "PUT") {
+    if (role !== "admin") return sendJson(response, 403, { error: "Недостаточно прав" });
+    const batch = updateBatch(db, Number(batchMatch[1]), await readJson(request));
+    writeAudit(db, "update_batch", "delivery_batch", batch.id, batch);
+    return sendJson(response, 200, { ok: true, batch });
+  }
+  if (batchMatch && request.method === "DELETE") {
+    if (role !== "admin") return sendJson(response, 403, { error: "Недостаточно прав" });
+    const batch = deleteBatch(db, Number(batchMatch[1]));
+    writeAudit(db, "delete_batch", "delivery_batch", batch.id, batch);
+    return sendJson(response, 200, { ok: true, batch });
+  }
   if (url.pathname === "/api/admin/batches/deliver" && request.method === "POST") {
     if (role !== "admin") return sendJson(response, 403, { error: "Недостаточно прав" });
     const batch = deliverBatch(db, (await readJson(request)).batchId);
@@ -131,8 +144,11 @@ function buildState(db, config, now, role) {
 }
 
 function buildAdminOverview(db, config, now) {
-  const gifts = db.prepare(`SELECT g.*, x.id AS selection_id, s.slot_date, x.selected_at, x.status, x.delivery_status, x.redeemed_at, c.redeemed_at AS code_redeemed_at, c.code_hint, b.id AS batch_id, b.label AS batch_label FROM gifts g LEFT JOIN selections x ON x.gift_id = g.id LEFT JOIN slots s ON s.id = x.slot_id LEFT JOIN codes c ON c.gift_id = g.id LEFT JOIN delivery_batch_items bi ON bi.selection_id = x.id LEFT JOIN delivery_batches b ON b.id = bi.batch_id ORDER BY g.number`).all();
+  const gifts = db.prepare(`SELECT g.*, x.id AS selection_id, s.slot_date, x.selected_at, x.status, x.delivery_status, x.redeemed_at, c.redeemed_at AS code_redeemed_at, c.code_hint, c.code_value, b.id AS batch_id, b.label AS batch_label FROM gifts g LEFT JOIN selections x ON x.gift_id = g.id LEFT JOIN slots s ON s.id = x.slot_id LEFT JOIN codes c ON c.gift_id = g.id LEFT JOIN delivery_batch_items bi ON bi.selection_id = x.id LEFT JOIN delivery_batches b ON b.id = bi.batch_id ORDER BY g.number`).all();
   const batches = db.prepare(`SELECT b.id, b.label, b.created_at, b.status, COUNT(bi.selection_id) AS item_count FROM delivery_batches b LEFT JOIN delivery_batch_items bi ON bi.batch_id = b.id GROUP BY b.id ORDER BY b.created_at DESC`).all();
+  for (const batch of batches) {
+    batch.items = db.prepare(`SELECT x.id AS selection_id, g.number, g.title, g.details, s.slot_date, x.status, x.delivery_status, x.redeemed_at, c.code_value, c.redeemed_at AS code_redeemed_at FROM delivery_batch_items bi JOIN selections x ON x.id = bi.selection_id JOIN gifts g ON g.id = x.gift_id JOIN slots s ON s.id = x.slot_id LEFT JOIN codes c ON c.gift_id = g.id WHERE bi.batch_id = ? ORDER BY s.slot_date`).all(batch.id);
+  }
   return { serverNow: now.toISOString(), season: { year: config.seasonYear, timezone: config.timezone }, gifts, batches, mainGift: JSON.parse(readSetting(db, "main_gift") || "null"), mainCode: db.prepare("SELECT code_hint, redeemed_at FROM codes WHERE is_main = 1").get() || null };
 }
 
@@ -195,16 +211,16 @@ function redeemCode(db, config, body) {
 function generateCodes(db, config, rotateUnused = false) {
   const generated = [];
   if (rotateUnused) db.exec("DELETE FROM codes WHERE redeemed_at IS NULL");
-  const insert = db.prepare("INSERT INTO codes (code_hash, code_hint, gift_id, is_main) VALUES (?, ?, ?, ?)");
+  const insert = db.prepare("INSERT INTO codes (code_hash, code_hint, code_value, gift_id, is_main) VALUES (?, ?, ?, ?, ?)");
   for (const gift of db.prepare("SELECT id, number FROM gifts ORDER BY number").all()) {
     if (db.prepare("SELECT 1 FROM codes WHERE gift_id = ?").get(gift.id)) continue;
     const code = makeCode(db, config);
-    insert.run(hashCode(code, config), codeHint(code), gift.id, 0);
+    insert.run(hashCode(code, config), codeHint(code), code, gift.id, 0);
     generated.push({ type: "gift", number: gift.number, code });
   }
   if (!db.prepare("SELECT 1 FROM codes WHERE is_main = 1").get()) {
     const code = makeCode(db, config);
-    insert.run(hashCode(code, config), codeHint(code), null, 1);
+    insert.run(hashCode(code, config), codeHint(code), code, null, 1);
     generated.push({ type: "main", code });
   }
   return generated;
@@ -241,6 +257,51 @@ function createBatch(db, body) {
   }
 }
 
+function updateBatch(db, batchId, body) {
+  const id = Number(batchId);
+  const label = String(body.label || "").trim();
+  const selectionIds = [...new Set((Array.isArray(body.selectionIds) ? body.selectionIds : []).map(Number).filter(Number.isInteger))];
+  if (!Number.isInteger(id) || !label || !selectionIds.length) throw new ClientError("Некорректные данные партии");
+  if (!db.prepare("SELECT id FROM delivery_batches WHERE id = ?").get(id)) throw new ClientError("Партия не найдена");
+  db.exec("BEGIN IMMEDIATE");
+  try {
+    const oldItems = db.prepare("SELECT selection_id FROM delivery_batch_items WHERE batch_id = ?").all(id);
+    db.prepare("DELETE FROM delivery_batch_items WHERE batch_id = ?").run(id);
+    const insert = db.prepare("INSERT INTO delivery_batch_items (batch_id, selection_id) VALUES (?, ?)");
+    for (const selectionId of selectionIds) {
+      if (!db.prepare("SELECT 1 FROM selections WHERE id = ?").get(selectionId)) throw new ClientError(`Выбор ${selectionId} не найден`);
+      insert.run(id, selectionId);
+    }
+    db.prepare("UPDATE delivery_batches SET label = ?, status = 'open' WHERE id = ?").run(label, id);
+    for (const item of oldItems) {
+      if (!selectionIds.includes(Number(item.selection_id)) && !db.prepare("SELECT 1 FROM delivery_batch_items WHERE selection_id = ?").get(item.selection_id)) db.prepare("UPDATE selections SET delivery_status = 'pending' WHERE id = ? AND status != 'redeemed'").run(item.selection_id);
+    }
+    db.prepare("UPDATE selections SET delivery_status = 'packed' WHERE id IN (SELECT selection_id FROM delivery_batch_items WHERE batch_id = ?) AND status != 'redeemed'").run(id);
+    db.exec("COMMIT");
+    return { id, label, selectionIds };
+  } catch (error) {
+    db.exec("ROLLBACK");
+    throw error;
+  }
+}
+
+function deleteBatch(db, batchId) {
+  const id = Number(batchId);
+  const batch = db.prepare("SELECT id, label FROM delivery_batches WHERE id = ?").get(id);
+  if (!batch) throw new ClientError("Партия не найдена");
+  db.exec("BEGIN IMMEDIATE");
+  try {
+    const items = db.prepare("SELECT selection_id FROM delivery_batch_items WHERE batch_id = ?").all(id);
+    db.prepare("DELETE FROM delivery_batches WHERE id = ?").run(id);
+    for (const item of items) if (!db.prepare("SELECT 1 FROM delivery_batch_items WHERE selection_id = ?").get(item.selection_id)) db.prepare("UPDATE selections SET delivery_status = 'pending' WHERE id = ? AND status != 'redeemed'").run(item.selection_id);
+    db.exec("COMMIT");
+    return { id, label: batch.label, selectionIds: items.map((item) => Number(item.selection_id)) };
+  } catch (error) {
+    db.exec("ROLLBACK");
+    throw error;
+  }
+}
+
 function updateDeliveryStatus(db, selectionId, status) {
   if (!["pending", "packed", "delivered"].includes(status)) throw new ClientError("Некорректный статус передачи");
   const selection = db.prepare("SELECT id FROM selections WHERE id = ?").get(selectionId);
@@ -267,9 +328,9 @@ function deliverBatch(db, batchId) {
 }
 
 function exportCsv(db) {
-  const rows = db.prepare(`SELECT g.number, g.title, g.details, s.slot_date, x.delivery_status, x.status, c.code_hint FROM gifts g LEFT JOIN selections x ON x.gift_id = g.id LEFT JOIN slots s ON s.id = x.slot_id LEFT JOIN codes c ON c.gift_id = g.id ORDER BY g.number`).all();
-  const header = ["Номер", "Подарок", "Детали", "Дата выбора", "Передача", "Открыт", "Последние цифры кода"];
-  const lines = [header, ...rows.map((row) => [row.number, row.title, row.details || "", row.slot_date || "", row.delivery_status || "", row.status === "redeemed" ? "да" : "нет", row.code_hint || ""])];
+  const rows = db.prepare(`SELECT g.number, g.title, g.details, s.slot_date, x.delivery_status, x.status, c.code_value FROM gifts g LEFT JOIN selections x ON x.gift_id = g.id LEFT JOIN slots s ON s.id = x.slot_id LEFT JOIN codes c ON c.gift_id = g.id ORDER BY g.number`).all();
+  const header = ["Номер", "Подарок", "Детали", "Дата выбора", "Передача", "Открыт", "Код"];
+  const lines = [header, ...rows.map((row) => [row.number, row.title, row.details || "", row.slot_date || "", row.delivery_status || "", row.status === "redeemed" ? "да" : "нет", row.code_value || ""])];
   return `\uFEFF${lines.map((line) => line.map(csvCell).join(",")).join("\r\n")}\r\n`;
 }
 

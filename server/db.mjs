@@ -37,6 +37,7 @@ const schema = `
     id INTEGER PRIMARY KEY,
     code_hash TEXT UNIQUE NOT NULL,
     code_hint TEXT NOT NULL,
+    code_value TEXT,
     gift_id INTEGER UNIQUE REFERENCES gifts(id),
     is_main INTEGER NOT NULL DEFAULT 0 CHECK (is_main IN (0, 1)),
     redeemed_at TEXT
@@ -76,6 +77,11 @@ export async function createDatabase(config) {
 function migrateDatabase(db) {
   try {
     db.exec("ALTER TABLE selections ADD COLUMN delivery_status TEXT NOT NULL DEFAULT 'pending'");
+  } catch (error) {
+    if (!String(error.message).includes("duplicate column name")) throw error;
+  }
+  try {
+    db.exec("ALTER TABLE codes ADD COLUMN code_value TEXT");
   } catch (error) {
     if (!String(error.message).includes("duplicate column name")) throw error;
   }

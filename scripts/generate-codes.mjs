@@ -12,12 +12,12 @@ const output = [];
 for (const gift of db.prepare("SELECT id, number FROM gifts ORDER BY number").all()) {
   if (db.prepare("SELECT 1 FROM codes WHERE gift_id = ?").get(gift.id)) continue;
   const code = makeCode();
-  db.prepare("INSERT INTO codes (code_hash, code_hint, gift_id) VALUES (?, ?, ?)").run(hashCode(code, config), codeHint(code), gift.id);
+  db.prepare("INSERT INTO codes (code_hash, code_hint, code_value, gift_id) VALUES (?, ?, ?, ?)").run(hashCode(code, config), codeHint(code), code, gift.id);
   output.push(`Подарок ${gift.number}\t${code}`);
 }
 if (!db.prepare("SELECT 1 FROM codes WHERE is_main = 1").get()) {
   const code = makeCode();
-  db.prepare("INSERT INTO codes (code_hash, code_hint, is_main) VALUES (?, ?, 1)").run(hashCode(code, config), codeHint(code));
+  db.prepare("INSERT INTO codes (code_hash, code_hint, code_value, is_main) VALUES (?, ?, ?, 1)").run(hashCode(code, config), codeHint(code), code);
   output.push(`Главный подарок\t${code}`);
 }
 if (output.length) {

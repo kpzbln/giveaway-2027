@@ -62,6 +62,14 @@ test("recipient can select a unique gift and redeem its code", async () => {
     assert.equal(batch.response.status, 200);
     const overview = await request(`${base}/api/admin/overview`, { headers: { Cookie: adminCookie } });
     assert.equal(overview.data.gifts[1].delivery_status, "packed");
+    assert.match(overview.data.gifts[1].code_value, /^\d{6}$/);
+    assert.equal(overview.data.batches[0].items[0].number, 2);
+    const editedBatch = await request(`${base}/api/admin/batches/${batch.data.batch.id}`, { method: "PUT", headers: { Cookie: adminCookie }, body: { label: "Изменённая партия", selectionIds: [selectionId] } });
+    assert.equal(editedBatch.response.status, 200);
+    const deletedBatch = await request(`${base}/api/admin/batches/${batch.data.batch.id}`, { method: "DELETE", headers: { Cookie: adminCookie } });
+    assert.equal(deletedBatch.response.status, 200);
+    const afterDelete = await request(`${base}/api/admin/overview`, { headers: { Cookie: adminCookie } });
+    assert.equal(afterDelete.data.batches.length, 0);
   } finally {
     db.close();
     server.close();
