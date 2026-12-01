@@ -53,6 +53,8 @@ test("recipient can select a unique gift and redeem its code", async () => {
     const adminLogin = await request(`${base}/api/login`, { method: "POST", body: { role: "admin", password: "admin-test" } });
     assert.equal(adminLogin.response.status, 200);
     const adminCookie = adminLogin.response.headers.get("set-cookie").split(";", 1)[0];
+    const recipientStillWorks = await request(`${base}/api/state`, { headers: { Cookie: cookie } });
+    assert.equal(recipientStillWorks.response.status, 200);
     const generated = await request(`${base}/api/admin/generate-codes`, { method: "POST", headers: { Cookie: adminCookie }, body: {} });
     assert.equal(generated.response.status, 200);
     assert.equal(generated.data.codes.length, 31);
