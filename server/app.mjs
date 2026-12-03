@@ -9,8 +9,6 @@ import { clearSessionCookie, normalizeCode, roleFromRequest, sessionCookie } fro
 
 const MIME_TYPES = { ".css": "text/css; charset=utf-8", ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".json": "application/json; charset=utf-8", ".webmanifest": "application/manifest+json; charset=utf-8", ".png": "image/png", ".webp": "image/webp", ".jpg": "image/jpeg" };
 class ClientError extends Error { constructor(message, status = 400) { super(message); this.status = status; } }
-const loginAttempts = new Map();
-const redeemAttempts = new Map();
 
 export async function createApp(overrides = {}) {
   const config = { ...readConfig(), ...overrides };
@@ -19,14 +17,15 @@ export async function createApp(overrides = {}) {
     gift.revision = createHash("sha256").update(await fs.readFile(path.resolve(projectRoot, gift.image))).digest("hex").slice(0, 16);
   }
   const db = await createDatabase(config, catalog);
-  const server = http.createServer((request, response) => handleRequest(request, response, db, config, catalog));
+  const attempts = { login: new Map(), redeem: new Map() };
+  const server = http.createServer((request, response) => handleRequest(request, response, db, config, catalog, attempts));
   return { server, db, config, catalog };
 }
 
-async function handleRequest(request, response, db, config, catalog) {
+async function handleRequest(request, response, db, config, catalog, attempts) {
   const url = new URL(request.url, `http://${request.headers.host || "localhost"}`);
   try {
-    if (url.pathname.startsWith("/api/")) return await handleApi(request, response, url, db, config, catalog);
+    if (url.pathname.startsWith("/api/")) return await handleApi(request, response, url, db, config, catalog, attempts);
     if (!["GET", "HEAD"].includes(request.method)) return sendJson(response, 405, { error: "Метод не поддерживается" });
     if (url.pathname === "/" || url.pathname === "/index.html") return serveFile(request, response, path.join(publicRoot, "index.html"), publicRoot);
     if (url.pathname === "/admin" || url.pathname === "/admin/") return serveFile(request, response, path.join(adminRoot, "index.html"), adminRoot);
@@ -39,14 +38,18 @@ async function handleRequest(request, response, db, config, catalog) {
   }
 }
 
-async function handleApi(request, response, url, db, config, catalog) {
+async function handleApi(request, response, url, db, config, catalog, attempts) {
   if (url.pathname === "/api/login" && request.method === "POST") {
-    enforceRateLimit(loginAttempts, request.socket.remoteAddress || "unknown", 8, 15 * 60 * 1000, "Слишком много попыток входа");
     const body = await readJson(request);
     const role = body.role === "admin" ? "admin" : "recipient";
+    const key = `${role}:${clientIp(request)}`;
+    enforceRateLimit(attempts.login, key, 8, 15 * 60 * 1000, "Слишком много попыток входа");
     const password = role === "admin" ? config.adminPassword : config.recipientPassword;
-    if (body.password !== password) return sendJson(response, 401, { error: "Неверный пароль" });
-    loginAttempts.delete(request.socket.remoteAddress || "unknown");
+    if (body.password !== password) {
+      recordFailedAttempt(attempts.login, key);
+      return sendJson(response, 401, { error: "Неверный пароль" });
+    }
+    attempts.login.delete(key);
     writeAuditSafe(db, "login", "user", role, { ip: clientIp(request) });
     response.setHeader("Set-Cookie", sessionCookie(role, config));
     return sendJson(response, 200, { role });
@@ -78,8 +81,15 @@ async function handleApi(request, response, url, db, config, catalog) {
   }
   if (url.pathname === "/api/redeem" && request.method === "POST") {
     if (role !== "recipient") return sendJson(response, 403, { error: "Недостаточно прав" });
-    enforceRateLimit(redeemAttempts, request.socket.remoteAddress || "unknown", 12, 15 * 60 * 1000, "Слишком много попыток ввода кода");
-    return sendJson(response, 200, redeemCode(db, catalog, await readJson(request)));
+    const body = await readJson(request);
+    const key = clientIp(request);
+    enforceRateLimit(attempts.redeem, key, 12, 15 * 60 * 1000, "Слишком много попыток ввода кода");
+    try {
+      return sendJson(response, 200, redeemCode(db, catalog, body));
+    } catch (error) {
+      if (error instanceof ClientError) recordFailedAttempt(attempts.redeem, key);
+      throw error;
+    }
   }
   if (url.pathname === "/api/admin/overview" && request.method === "GET") {
     if (role !== "admin") return sendJson(response, 403, { error: "Недостаточно прав" });
@@ -110,7 +120,19 @@ function buildState(db, config, catalog, now, role) {
   return {
     serverNow: now.toISOString(),
     season: { year: config.seasonYear, timezone: config.timezone },
-    gifts: gifts.map((gift) => { const redeemed = gift.status === "redeemed"; return { number: gift.number, clueTitle: gift.clue_title, clueText: gift.clue_text, selected: Boolean(gift.selected_at), redeemed, title: role === "admin" || redeemed ? gift.title : undefined, details: role === "admin" || redeemed ? gift.details : undefined, image: redeemed ? giftImage(catalog, gift.number) : undefined }; }),
+    gifts: gifts.map((gift) => {
+      const selected = Boolean(gift.selected_at);
+      const redeemed = gift.status === "redeemed";
+      const revealClue = role === "admin" || selected;
+      return {
+        number: gift.number, selected, redeemed,
+        clueTitle: revealClue ? gift.clue_title : undefined,
+        clueText: revealClue ? gift.clue_text : undefined,
+        title: role === "admin" || redeemed ? gift.title : undefined,
+        details: role === "admin" || redeemed ? gift.details : undefined,
+        image: redeemed ? giftImage(catalog, gift.number) : undefined,
+      };
+    }),
     slots: selections.map((slot) => ({ ...slot, state: slot.status ? (slot.status === "redeemed" ? "redeemed" : "selected") : (new Date(slot.opens_at) <= now ? "available" : "locked") })),
   };
 }
@@ -199,7 +221,13 @@ function enforceRateLimit(store, key, max, windowMs, message) {
   const now = Date.now();
   const attempts = (store.get(key) || []).filter((timestamp) => timestamp > now - windowMs);
   if (attempts.length >= max) throw new ClientError(message, 429);
-  attempts.push(now);
+  if (attempts.length) store.set(key, attempts);
+  else store.delete(key);
+}
+
+function recordFailedAttempt(store, key) {
+  const attempts = store.get(key) || [];
+  attempts.push(Date.now());
   store.set(key, attempts);
 }
 

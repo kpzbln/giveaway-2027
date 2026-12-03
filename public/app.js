@@ -1,4 +1,4 @@
-import { cacheOpenedGifts } from "./pwa.js";
+import { cacheOpenedGifts, holdUpdates } from "./pwa.js";
 
 const loginView = document.querySelector("#login-view");
 const sealedView = document.querySelector("#sealed-view");
@@ -437,6 +437,7 @@ function showWelcomeIfNeeded() {
 }
 
 async function request(url, options = {}) {
+  const releaseUpdate = holdUpdates();
   try {
     const response = await fetch(url, {
       method: options.method || "GET",
@@ -447,6 +448,8 @@ async function request(url, options = {}) {
     return { ok: response.ok, status: response.status, offline: response.headers.get("X-Giveaway-Offline") === "1", data };
   } catch {
     return { ok: false, status: 0, data: { error: "Не удалось связаться с сервером. Проверь подключение и попробуй ещё раз." } };
+  } finally {
+    releaseUpdate();
   }
 }
 

@@ -23,7 +23,7 @@ self.addEventListener("install", (event) => {
         await cache.put(url, response);
       }
     }));
-    await self.skipWaiting();
+    if (!self.registration.active) await self.skipWaiting();
   })());
 });
 
@@ -76,6 +76,10 @@ async function giftRequest(request) {
 }
 
 self.addEventListener("message", (event) => {
+  if (event.data?.type === "ACTIVATE_UPDATE") {
+    event.waitUntil(self.skipWaiting());
+    return;
+  }
   if (event.data?.type !== "CACHE_OPENED_GIFTS" || !Array.isArray(event.data.urls)) return;
   event.waitUntil(Promise.all(event.data.urls.slice(0, 31).map(async (value) => {
     const url = new URL(value, self.location.origin);

@@ -6,10 +6,11 @@ import test from "node:test";
 const origin = "https://giveaway.test";
 const request = (url, method = "GET") => new Request(origin + url, { method });
 
-function worker(stores = new Map(), changeAsset = false) {
+function worker(stores = new Map(), changeAsset = false, active = false) {
   const handlers = new Map();
   const key = (input) => typeof input === "string" ? input : input.url;
   let network = async () => new Response("asset");
+  let activations = 0;
   const caches = {
     async open(name) {
       if (!stores.has(name)) stores.set(name, new Map());
@@ -30,8 +31,9 @@ function worker(stores = new Map(), changeAsset = false) {
     fetch: (...args) => network(...args),
     self: {
       location: { origin },
+      registration: { active: active ? {} : null },
       addEventListener: (name, fn) => handlers.set(name, fn),
-      skipWaiting: async () => {}, clients: { claim: async () => {} },
+      skipWaiting: async () => { activations++; }, clients: { claim: async () => {} },
     },
     importScripts(file) {
       vm.runInContext(fs.readFileSync(`public/${file.replace(/^\.\//, "")}`, "utf8"), context);
@@ -44,6 +46,7 @@ function worker(stores = new Map(), changeAsset = false) {
   vm.runInContext(fs.readFileSync("public/service-worker.js", "utf8"), context);
   return {
     stores, context,
+    activations: () => activations,
     network(fn) { network = fn; },
     async run(type, data) {
       let pending;
@@ -67,6 +70,17 @@ test("all static pages, icons and scripts work offline without a network check",
     assert.equal((await sw.fetch(request(url))).status, 200, url);
   }
   assert.equal(requests, 0);
+});
+
+test("first installation activates immediately but an update waits for the page to allow it", async () => {
+  const first = worker();
+  await first.run("install");
+  assert.equal(first.activations(), 1);
+  const update = worker(first.stores, true, true);
+  await update.run("install");
+  assert.equal(update.activations(), 0);
+  await update.run("message", { type: "ACTIVATE_UPDATE" });
+  assert.equal(update.activations(), 1);
 });
 
 test("an update downloads only changed assets and preserves the saved progress snapshot", async () => {
